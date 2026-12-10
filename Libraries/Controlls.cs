@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -13,10 +14,13 @@ namespace Spawacz_DevTools.Libraries
 	class CustomProgressBar : ProgressBar
 	{
 		//Property to set to decide whether to print a % or Text
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public ProgressBarDisplayText DisplayStyle { get; set; }
 
 		//Property to hold the custom text
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public string CustomText { get; set; }
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public int Type { get; set; }
 
 		private CustomProgressBar()

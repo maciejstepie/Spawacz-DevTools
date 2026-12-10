@@ -1,4 +1,5 @@
-﻿using System.Windows.Forms;
+﻿using System.ComponentModel;
+using System.Windows.Forms;
 
 namespace Spawacz_DevTools.Libraries
 {
@@ -11,19 +12,24 @@ namespace Spawacz_DevTools.Libraries
 			InitializeComponent();
 
 		}
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public string FileName
 		{
 			get => this.NameFileTextBox.Text;
 			set => this.NameFileTextBox.Text = value;
 		}
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public long RangeEnd { get; internal set; }
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public long RangeStart { get; internal set; }
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public string FileSize
 		{
 			get => this.SizeTextbox.Text;
 			internal set => this.SizeTextbox.Text = value.ToString();
 		}
 
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public string Uuid { get; internal set; }
 		internal void UpdateProgressBarColor(int type)
 		{
