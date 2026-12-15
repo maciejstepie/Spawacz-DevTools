@@ -6,6 +6,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -41,10 +44,6 @@ namespace Spawacz_DevTools_Library
 
 		public Downloader(DownloaderOptions dO)
 		{
-			ServicePointManager.Expect100Continue = false;
-			ServicePointManager.DefaultConnectionLimit = 100;
-			ServicePointManager.MaxServicePointIdleTime = 1000;
-
 			this.NumberOfParallelDownloads = dO.NumberOfParallelDownloads;
 			this.ValidateSSL = false;
 			this.TextBox1 = dO.logsTextBox;
@@ -55,10 +54,15 @@ namespace Spawacz_DevTools_Library
 
 		public void Download(List<string> fileUrls, string destinationFolderPath, string fileName = null)
 		{
-			if (!ValidateSSL)
+			using var handler = new SocketsHttpHandler
 			{
-				ServicePointManager.ServerCertificateValidationCallback = delegate { return true; };
-			}
+				MaxConnectionsPerServer = 100,
+				PooledConnectionIdleTimeout = TimeSpan.FromSeconds(1)
+			};
+			if (!ValidateSSL)
+				handler.SslOptions.RemoteCertificateValidationCallback = delegate { return true; };
+			using var client = new HttpClient(handler);
+			client.DefaultRequestHeaders.ExpectContinue = false;
 
 			ClearProgressBars();
 			Log($"Start task. {fileUrls.Count} files to download...");
@@ -89,13 +93,13 @@ namespace Spawacz_DevTools_Library
 				}
 
 				#region Get file size  
-				WebRequest webRequest = HttpWebRequest.Create(fileUrl);
-				webRequest.Method = "HEAD";
-
 				long responseLength;
-				using (WebResponse webResponse = webRequest.GetResponse())
+				using (var head = new HttpRequestMessage(HttpMethod.Head, fileUrl))
+				using (HttpResponseMessage webResponse = client.Send(head, HttpCompletionOption.ResponseHeadersRead))
 				{
-					responseLength = long.Parse(s: webResponse.Headers.Get("Content-Length"));
+					webResponse.EnsureSuccessStatusCode();
+					responseLength = webResponse.Content.Headers.ContentLength
+						?? throw new InvalidDataException("The server did not provide Content-Length.");
 					result.Size = responseLength;
 				}
 				#endregion
@@ -150,7 +154,7 @@ namespace Spawacz_DevTools_Library
 					#region Parallel download  
 
 
-					tempFilesDictionary = PararellDownload(readRanges, fileUrl);
+					tempFilesDictionary = PararellDownload(readRanges, fileUrl, client);
 
 					do
 					{
@@ -161,7 +165,7 @@ namespace Spawacz_DevTools_Library
 								Log("There was some errors, lets try once again...");
 								List<Range> tmp = readRanges.FindAll(element => !tempFilesDictionary.ContainsKey((int)element.Start));
 
-								foreach (var item in PararellDownload(tmp, fileUrl))
+								foreach (var item in PararellDownload(tmp, fileUrl, client))
 								{
 									tempFilesDictionary.TryAdd(item.Key, item.Value);
 								}
@@ -205,15 +209,12 @@ namespace Spawacz_DevTools_Library
 		}
 
 
-		ConcurrentDictionary<int, string> PararellDownload(List<Range> readRanges, string fileUrl)
+		ConcurrentDictionary<int, string> PararellDownload(List<Range> readRanges, string fileUrl, HttpClient client)
 		{
 			ConcurrentDictionary<int, String> tempFilesDictionary = new ConcurrentDictionary<int, string>();
 
 			_ = Parallel.ForEach(readRanges, new ParallelOptions() { MaxDegreeOfParallelism = NumberOfParallelDownloads }, readRange =>
 			{
-				HttpWebRequest httpWebRequest = (HttpWebRequest)WebRequest.Create(fileUrl);
-				httpWebRequest.Method = "GET";
-				httpWebRequest.AddRange(readRange.Start, readRange.End);
 				Log($"Start range {readRange.Start}/{readRange.End}");
 				var thisIndex = readRanges.IndexOf(readRange);
 				GenerateProgressBarsInPanels(readRange);
@@ -221,28 +222,33 @@ namespace Spawacz_DevTools_Library
 
 				try
 				{
-					using (HttpWebResponse httpWebResponse = httpWebRequest.GetResponse() as HttpWebResponse)
+					using (var request = new HttpRequestMessage(HttpMethod.Get, fileUrl))
 					{
+						request.Headers.Range = new RangeHeaderValue(readRange.Start, readRange.End);
+						using HttpResponseMessage httpWebResponse = client.Send(request, HttpCompletionOption.ResponseHeadersRead);
+						httpWebResponse.EnsureSuccessStatusCode();
 						string tempFilePath = Path.GetTempFileName();
 						using (var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.Write))
 						{
-							using (Stream responseStream = httpWebResponse.GetResponseStream())
+							using (Stream responseStream = httpWebResponse.Content.ReadAsStream())
 							{
-								responseStream.ReadTimeout = 2 * 1000; //TODO in setings
 								Int64 iRunningByteTotal = 0;
-								Int64 iSize = readRange.End - readRange.Start;
+								Int64 iSize = readRange.End - readRange.Start + 1;
 								int iByteSize = 0;
-								byte[] byteBuffer = new byte[iSize];
+								byte[] byteBuffer = new byte[81920];
 
 
-								while ((iByteSize = responseStream.Read(byteBuffer, 0, byteBuffer.Length)) > 0)
+								while (true)
 								{
+									using var readTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+									iByteSize = responseStream.ReadAsync(byteBuffer, 0, byteBuffer.Length, readTimeout.Token).GetAwaiter().GetResult();
+									if (iByteSize == 0) break;
 
 									fileStream.Write(byteBuffer, 0, iByteSize);
 									iRunningByteTotal += iByteSize;
 
 									double dIndex = (double)(iRunningByteTotal);
-									double dTotal = (double)byteBuffer.Length;
+									double dTotal = iSize;
 									double dProgressPercentage = (dIndex / dTotal);
 									int iProgressPercentage = (int)(dProgressPercentage * 1000);
 
@@ -258,7 +264,7 @@ namespace Spawacz_DevTools_Library
 						}
 					}
 				}
-				catch (WebException wE)
+				catch (HttpRequestException wE)
 				{
 
 					LogProgressType(readRange.Uuid, 2);

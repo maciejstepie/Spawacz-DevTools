@@ -1,12 +1,17 @@
 using Spawacz_DevTools_Library;
 using System;
+using System.Diagnostics;
 using System.Drawing;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Spawacz_DevTools
 {
 	public partial class MainForm : Form
 	{
+		private enum AssistantStatus { Stopped, Starting, Ready, Stopping, Failed, UnexpectedExit }
+
 		private NotifyIcon _tray;
 		private ToolStripMenuItem _proxyItem;
 		private Button _proxyButton;
@@ -16,13 +21,31 @@ namespace Spawacz_DevTools
 		private bool _vpnBusy;
 		private bool _exiting;
 		private bool _firstShow = true;
+		private readonly AssistantServer _assistant = new AssistantServer();
+		private Button _assistantButton;
+		private Label _assistantStatusLabel;
+		private Label _backendStatusLabel;
+		private Label _ollamaStatusLabel;
+		private AssistantStatus _assistantStatus = AssistantStatus.Stopped;
+		private bool _assistantBusy;
+		private bool? _frontendOnline;
+		private bool? _backendOnline = false;
+		private bool? _ollamaOnline;
+		private readonly AssistantStatusMonitor _statusMonitor = new AssistantStatusMonitor();
+		private readonly CancellationTokenSource _statusCancellation = new CancellationTokenSource();
+		private readonly System.Windows.Forms.Timer _statusTimer = new System.Windows.Forms.Timer { Interval = 5000 };
+		private bool _checkingStatus;
 
 		public MainForm()
 		{
 			InitializeComponent();
+			_assistant.UnexpectedExit += AssistantUnexpectedExit;
 			Icon = AppIcon.Icon;
 			InitTray();
 			BuildUi();
+			_statusTimer.Tick += async (s, e) => await RefreshAssistantStatusAsync();
+			_statusTimer.Start();
+			Shown += async (s, e) => await RefreshAssistantStatusAsync();
 		}
 
 		protected override void SetVisibleCore(bool value)
@@ -66,14 +89,29 @@ namespace Spawacz_DevTools
 			AddCard("PowerShell history cleaner", 24, 132, 184, 84, () => OpenTool(new PowerShellCleanerForm()));
 			AddCard("Downloader", 228, 132, 184, 84, () => OpenTool(new DownloaderForm()));
 			AddCard("Base64 converter", 432, 132, 184, 84, () => OpenTool(new Base64Form()));
+			Controls.Add(SectionLabel(Localizer.T("AI assistant"), 24, 236));
+			var assistantPanel = new Panel { Location = new Point(24, 264), Size = new Size(592, 118), BackColor = Theme.Surface };
+			Controls.Add(assistantPanel);
+			_assistantButton = AddCard("AI assistant", 16, 16, 184, 84, OpenAssistant);
+			assistantPanel.Controls.Add(_assistantButton);
+			_assistantButton.Enabled = !_assistantBusy;
+			_assistantStatusLabel = new Label
+			{
+				AutoSize = true, Location = new Point(220, 16),
+				Font = new Font("Segoe UI Semibold", 10f)
+			};
+			_backendStatusLabel = new Label { AutoSize = true, Location = new Point(220, 46), Font = _assistantStatusLabel.Font };
+			_ollamaStatusLabel = new Label { AutoSize = true, Location = new Point(220, 76), Font = _assistantStatusLabel.Font };
+			assistantPanel.Controls.AddRange(new Control[] { _assistantStatusLabel, _backendStatusLabel, _ollamaStatusLabel });
+			UpdateAssistantLabels();
 
-			Controls.Add(SectionLabel(Localizer.T("Quick actions"), 24, 234));
-			_syncButton = AddCard("Sync time", 24, 262, 188, 64, SyncTime);
-			_proxyButton = AddCard("Proxy script", 226, 262, 188, 64, ToggleProxy);
-			_vpnButton = AddCard("VPN", 428, 262, 188, 64, ToggleVpn);
+			Controls.Add(SectionLabel(Localizer.T("Quick actions"), 24, 402));
+			_syncButton = AddCard("Sync time", 24, 430, 188, 64, SyncTime);
+			_proxyButton = AddCard("Proxy script", 226, 430, 188, 64, ToggleProxy);
+			_vpnButton = AddCard("VPN", 428, 430, 188, 64, ToggleVpn);
 
-			Controls.Add(SectionLabel(Localizer.T("Settings"), 24, 346));
-			var panel = new Panel { Location = new Point(24, 374), Size = new Size(592, 150), BackColor = Theme.Surface };
+			Controls.Add(SectionLabel(Localizer.T("Settings"), 24, 514));
+			var panel = new Panel { Location = new Point(24, 542), Size = new Size(592, 150), BackColor = Theme.Surface };
 			Controls.Add(panel);
 
 			panel.Controls.Add(new Label { Text = Localizer.T("Language"), AutoSize = true, Location = new Point(16, 20), ForeColor = Theme.Text });
@@ -96,6 +134,7 @@ namespace Spawacz_DevTools
 			Theme.Apply(this);
 			header.BackColor = Theme.Accent;
 			panel.BackColor = Theme.Surface;
+			assistantPanel.BackColor = Theme.Surface;
 			foreach (Control c in panel.Controls) if (c is CheckBox) c.BackColor = Theme.Surface;
 			UpdateProxyUi();
 			UpdateVpnUi();
@@ -165,6 +204,7 @@ namespace Spawacz_DevTools
 			menu.Items.Add(Localizer.T("PowerShell history cleaner"), null, (s, e) => OpenTool(new PowerShellCleanerForm()));
 			menu.Items.Add(Localizer.T("Downloader"), null, (s, e) => OpenTool(new DownloaderForm()));
 			menu.Items.Add(Localizer.T("Base64 converter"), null, (s, e) => OpenTool(new Base64Form()));
+			menu.Items.Add(Localizer.T("AI assistant"), null, (s, e) => OpenAssistant());
 			menu.Items.Add(new ToolStripSeparator());
 			menu.Items.Add(Localizer.T("Sync time"), null, (s, e) => SyncTime());
 			_proxyItem = new ToolStripMenuItem(Localizer.T("Proxy script"), null, (s, e) => ToggleProxy());
@@ -193,6 +233,106 @@ namespace Spawacz_DevTools
 		#endregion
 
 		#region Actions
+
+		private async void OpenAssistant()
+		{
+			if (_assistantBusy) return;
+			_assistantBusy = true;
+			if (_assistantButton != null) _assistantButton.Enabled = false;
+			SetAssistantStatus(AssistantStatus.Starting);
+			try
+			{
+				await _assistant.StartAsync();
+				if (IsDisposed || _exiting) return;
+				_frontendOnline = true;
+				SetAssistantStatus(AssistantStatus.Ready);
+				_ = RefreshAssistantStatusAsync();
+				Process.Start(new ProcessStartInfo { FileName = AssistantServer.Address, UseShellExecute = true });
+			}
+			catch (OperationCanceledException) when (_exiting) { }
+			catch (Exception ex)
+			{
+				if (!IsDisposed && !_exiting)
+				{
+					bool startFailed = _assistantStatus != AssistantStatus.Ready;
+					if (startFailed) SetAssistantStatus(AssistantStatus.Failed);
+					_ = RefreshAssistantStatusAsync();
+					MessageBox.Show(this, ex.Message, Localizer.T(startFailed ? "Could not start AI assistant" : "Could not open AI assistant"),
+						MessageBoxButtons.OK, MessageBoxIcon.Error);
+				}
+			}
+			finally
+			{
+				_assistantBusy = false;
+				if (!IsDisposed && _assistantButton != null) _assistantButton.Enabled = true;
+			}
+		}
+
+		private void SetAssistantStatus(AssistantStatus status)
+		{
+			_assistantStatus = status;
+			UpdateAssistantLabels();
+		}
+
+		private void UpdateAssistantLabels()
+		{
+			if (_assistantStatusLabel != null && !_assistantStatusLabel.IsDisposed)
+				_assistantStatusLabel.Text = Localizer.T(_assistantStatus switch
+				{
+					AssistantStatus.Stopped => "Frontend: stopped",
+					AssistantStatus.Starting => "Frontend: starting...",
+					AssistantStatus.Ready => _frontendOnline == false ? "Frontend: unresponsive" : "Frontend: ready",
+					AssistantStatus.Stopping => "Frontend: stopping...",
+					AssistantStatus.Failed => "Frontend: failed",
+					AssistantStatus.UnexpectedExit => "Frontend: stopped unexpectedly",
+					_ => throw new ArgumentOutOfRangeException()
+				});
+			if (_backendStatusLabel != null && !_backendStatusLabel.IsDisposed)
+				_backendStatusLabel.Text = Localizer.T(_backendOnline == null ? "Backend: checking..." : _backendOnline.Value ? "Backend: online" : "Backend: offline");
+			if (_ollamaStatusLabel != null && !_ollamaStatusLabel.IsDisposed)
+				_ollamaStatusLabel.Text = Localizer.T(_ollamaOnline == null ? "Ollama: checking..." : _ollamaOnline.Value ? "Ollama: online" : "Ollama: offline");
+		}
+
+		private async Task RefreshAssistantStatusAsync()
+		{
+			if (_checkingStatus || _exiting) return;
+			_checkingStatus = true;
+			try
+			{
+				bool frontendOwned = _assistant.IsFrontendReady;
+				bool backendOwned = _assistant.IsBackendRunning;
+				CancellationToken token = _statusCancellation.Token;
+				Task<bool> frontend = frontendOwned ? _statusMonitor.FrontendAsync(token) : Task.FromResult(false);
+				Task<bool> backend = backendOwned ? _statusMonitor.BackendAsync(token) : Task.FromResult(false);
+				Task<bool> ollama = _statusMonitor.OllamaAsync(token);
+				await Task.WhenAll(frontend, backend, ollama);
+				if (_exiting || IsDisposed) return;
+				_frontendOnline = _assistant.IsFrontendReady ? (frontendOwned ? frontend.Result : null) : false;
+				_backendOnline = _assistant.IsBackendRunning ? (backendOwned ? backend.Result : null) : false;
+				_ollamaOnline = ollama.Result;
+				UpdateAssistantLabels();
+			}
+			catch (OperationCanceledException) when (_statusCancellation.IsCancellationRequested) { }
+			finally { _checkingStatus = false; }
+		}
+
+		private void AssistantUnexpectedExit()
+		{
+			if (_exiting || IsDisposed || !IsHandleCreated) return;
+			try
+			{
+				BeginInvoke((Action)(() =>
+				{
+					if (!_exiting && !IsDisposed)
+					{
+						SetAssistantStatus(AssistantStatus.UnexpectedExit);
+						_ = RefreshAssistantStatusAsync();
+						Notify("AI assistant", "Assistant server stopped unexpectedly", ToolTipIcon.Error);
+					}
+				}));
+			}
+			catch (InvalidOperationException) when (IsDisposed || _exiting) { }
+		}
 
 		private void UpdateProxyUi()
 		{
@@ -289,6 +429,17 @@ namespace Spawacz_DevTools
 				Hide();
 				return;
 			}
+			_exiting = true;
+			_statusTimer.Stop();
+			_statusTimer.Dispose();
+			_statusCancellation.Cancel();
+			_statusMonitor.Dispose();
+			if (_assistantStatus == AssistantStatus.Starting || _assistantStatus == AssistantStatus.Ready)
+			{
+				SetAssistantStatus(AssistantStatus.Stopping);
+				_assistantStatusLabel?.Refresh();
+			}
+			_assistant.Dispose();
 			_tray.Visible = false;
 			_tray.Dispose();
 			base.OnFormClosing(e);

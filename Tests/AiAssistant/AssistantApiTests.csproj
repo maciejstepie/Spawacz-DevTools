@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantApi.cs" Link="AssistantApi.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\OllamaClient.cs" Link="OllamaClient.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\PiperSpeech.cs" Link="PiperSpeech.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\SpeechRecognition.cs" Link="SpeechRecognition.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantStatusMonitor.cs" Link="AssistantStatusMonitor.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantServer.cs" Link="AssistantServer.cs" />
+  </ItemGroup>
+</Project>
