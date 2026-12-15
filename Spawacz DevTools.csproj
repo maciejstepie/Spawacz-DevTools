@@ -12,10 +12,16 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <StartupObject>Spawacz_DevTools.Program</StartupObject>
+    <ApplicationIcon>Assets\SpawaczDevTools.ico</ApplicationIcon>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Modules\AiAssistant\Frontend\**;Modules\AiAssistant\Runtime\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Downloader.cs;BenchmarkSuite1\**\*.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" />
+    <EmbeddedResource Include="Assets\SpawaczDevTools.ico" LogicalName="Spawacz_DevTools.AppIcon.ico" />
+    <Compile Remove="Downloader.cs;BenchmarkSuite1\**\*.cs;Tests\AiAssistant\**\*.cs" />
     <Compile Remove="Properties\Settings.Designer.cs" />
   </ItemGroup>
 

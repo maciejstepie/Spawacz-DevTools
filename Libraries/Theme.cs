@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 
@@ -14,30 +13,16 @@ namespace Spawacz_DevTools
 
 		public static Bitmap Draw(int size)
 		{
-			var bmp = new Bitmap(size, size);
-			using Graphics g = Graphics.FromImage(bmp);
-			g.SmoothingMode = SmoothingMode.AntiAlias;
-			g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-			float r = size * 0.22f;
-			using var path = new GraphicsPath();
-			var rect = new RectangleF(0, 0, size - 1, size - 1);
-			path.AddArc(rect.X, rect.Y, r * 2, r * 2, 180, 90);
-			path.AddArc(rect.Right - r * 2, rect.Y, r * 2, r * 2, 270, 90);
-			path.AddArc(rect.Right - r * 2, rect.Bottom - r * 2, r * 2, r * 2, 0, 90);
-			path.AddArc(rect.X, rect.Bottom - r * 2, r * 2, r * 2, 90, 90);
-			path.CloseFigure();
-			using (var brush = new LinearGradientBrush(rect, Color.FromArgb(0, 150, 255), Color.FromArgb(90, 60, 220), 55f))
-				g.FillPath(brush, path);
-			using var font = new Font("Consolas", size * 0.42f, FontStyle.Bold, GraphicsUnit.Pixel);
-			var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-			g.DrawString("</>", font, Brushes.White, new RectangleF(0, 0, size, size), fmt);
-			return bmp;
+			using var icon = new Icon(Icon, size, size);
+			return icon.ToBitmap();
 		}
 
 		private static Icon Create()
 		{
-			using Bitmap bmp = Draw(64);
-			return Icon.FromHandle(bmp.GetHicon());
+			using var stream = typeof(AppIcon).Assembly.GetManifestResourceStream("Spawacz_DevTools.AppIcon.ico")
+				?? throw new InvalidOperationException("The application icon resource is missing.");
+			using var icon = new Icon(stream);
+			return (Icon)icon.Clone();
 		}
 	}
 
