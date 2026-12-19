@@ -13,6 +13,7 @@ namespace Spawacz_DevTools
 		{
 			Application.EnableVisualStyles();
 			Application.SetCompatibleTextRenderingDefault(false);
+			SpeechRecognition.ConfigureRuntime(AppSettings.Current.AssistantWhisperCuda);
 			Application.Run(new MainForm());
 		}
 	}

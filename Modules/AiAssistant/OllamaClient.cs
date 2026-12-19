@@ -68,16 +68,9 @@ namespace Spawacz_DevTools
 			return !string.IsNullOrEmpty(value.GetString());
 		}
 
-		public async Task<string> AskAsync(string model, string prompt, CancellationToken cancellationToken)
+		public async Task<string> AskAsync(OllamaChatRequest request, CancellationToken cancellationToken)
 		{
-			using HttpResponseMessage response = await _client.PostAsJsonAsync("/api/chat", new
-			{
-				model,
-				messages = new[] { new { role = "user", content = prompt } },
-				stream = false,
-				think = false,
-				options = new { num_ctx = 8192 }
-			}, cancellationToken);
+			using HttpResponseMessage response = await _client.PostAsJsonAsync("/api/chat", request, cancellationToken);
 			response.EnsureSuccessStatusCode();
 			ChatResponse answer = await response.Content.ReadFromJsonAsync<ChatResponse>(cancellationToken: cancellationToken);
 			if (string.IsNullOrWhiteSpace(answer?.Message?.Content))
@@ -90,13 +83,38 @@ namespace Spawacz_DevTools
 		private sealed class ChatResponse
 		{
 			[JsonPropertyName("message")]
-			public ChatMessage Message { get; set; }
+			public ChatResponseMessage Message { get; set; }
 		}
 
-		private sealed class ChatMessage
+		private sealed class ChatResponseMessage
 		{
 			[JsonPropertyName("content")]
 			public string Content { get; set; }
 		}
+	}
+
+	internal sealed class AssistantChatMessage
+	{
+		public string Role { get; set; }
+		public string Content { get; set; }
+	}
+
+	internal sealed class OllamaChatRequest
+	{
+		public string Model { get; init; }
+		public List<AssistantChatMessage> Messages { get; init; }
+		public bool Stream => false;
+		public bool Think => false;
+		[JsonIgnore]
+		public int ContextTokens { get; init; } = 16384;
+		public OllamaChatGenerationOptions Options => new() { ContextSize = ContextTokens };
+	}
+
+	internal readonly struct OllamaChatGenerationOptions
+	{
+		[JsonPropertyName("num_ctx")]
+		public int ContextSize { get; init; }
+		[JsonPropertyName("num_predict")]
+		public int MaximumOutputTokens => 2048;
 	}
 }

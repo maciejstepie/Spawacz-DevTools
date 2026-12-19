@@ -7,11 +7,18 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Whisper.net" Version="1.9.1" />
     <PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime.Cuda12" Version="1.9.1" />
     <Compile Include="..\..\Modules\AiAssistant\AssistantApi.cs" Link="AssistantApi.cs" />
     <Compile Include="..\..\Modules\AiAssistant\OllamaClient.cs" Link="OllamaClient.cs" />
     <Compile Include="..\..\Modules\AiAssistant\PiperSpeech.cs" Link="PiperSpeech.cs" />
     <Compile Include="..\..\Modules\AiAssistant\SpeechRecognition.cs" Link="SpeechRecognition.cs" />
     <Compile Include="..\..\Modules\AiAssistant\AssistantStatusMonitor.cs" Link="AssistantStatusMonitor.cs" />
     <Compile Include="..\..\Modules\AiAssistant\AssistantServer.cs" Link="AssistantServer.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantProcessJob.cs" Link="AssistantProcessJob.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantVoiceOptions.cs" Link="AssistantVoiceOptions.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantHotkeySignal.cs" Link="AssistantHotkeySignal.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantChatOptions.cs" Link="AssistantChatOptions.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\StoryKnowledge.cs" Link="StoryKnowledge.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantDiagnostics.cs" Link="AssistantDiagnostics.cs" />
   </ItemGroup>
 </Project>

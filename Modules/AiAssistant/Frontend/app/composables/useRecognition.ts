@@ -1,4 +1,9 @@
-export function useRecognition(language: Ref<'pl' | 'en'>, prompt: Ref<string>) {
+export type RecognitionModel = 'base' | 'small'
+
+export function useRecognition(
+  language: Ref<'pl' | 'en'>, prompt: Ref<string>, model: Ref<RecognitionModel>,
+  onTranscribed?: () => Promise<void>
+) {
   const apiBase = useRuntimeConfig().public.apiBase
   const isRecording = ref(false)
   const isTranscribing = ref(false)
@@ -7,6 +12,7 @@ export function useRecognition(language: Ref<'pl' | 'en'>, prompt: Ref<string>) 
   let stream: MediaStream | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
+  let stopRequested = false
 
   function releaseMicrophone() {
     if (timer) clearTimeout(timer)
@@ -16,20 +22,23 @@ export function useRecognition(language: Ref<'pl' | 'en'>, prompt: Ref<string>) 
   }
 
   function stop() {
+    stopRequested = true
     if (recorder?.state === 'recording') recorder.stop()
   }
 
   async function start() {
     if (isRecording.value || isTranscribing.value) return
     recognitionError.value = ''
+    stopRequested = false
     isTranscribing.value = true
     let activeRecorder: MediaRecorder | null = null
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined')
         throw new Error('Microphone recording is not supported in this browser.')
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (disposed) { releaseMicrophone(); return }
+      if (disposed || stopRequested) { releaseMicrophone(); return }
       const recordingLanguage = language.value
+      const recordingModel = model.value
       const initialPrompt = prompt.value
       const chunks: Blob[] = []
       let recordingFailed = false
@@ -50,24 +59,13 @@ export function useRecognition(language: Ref<'pl' | 'en'>, prompt: Ref<string>) 
           return
         }
         isTranscribing.value = true
+        let unchangedDraft = false
         try {
-          const audio = await toWav(new Blob(chunks))
-          const response = await fetch(`${apiBase}/api/transcribe?language=${recordingLanguage}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'audio/wav' },
-            body: audio
-          })
-          const data: unknown = await response.json()
-          if (!response.ok) {
-            const detail = typeof data === 'object' && data !== null && 'detail' in data ? data.detail : null
-            throw new Error(typeof detail === 'string' ? detail : 'Could not recognize speech.')
+          const text = await transcribeBlob(new Blob(chunks), recordingLanguage, recordingModel, apiBase)
+          if (!disposed) {
+            unchangedDraft = prompt.value === initialPrompt
+            prompt.value = unchangedDraft ? text : `${prompt.value.trim()} ${text}`.trim()
           }
-          if (typeof data !== 'object' || data === null || !('text' in data) ||
-              typeof data.text !== 'string' || !data.text.trim())
-            throw new Error('The server returned an invalid transcription.')
-          if (!disposed) prompt.value = prompt.value === initialPrompt
-            ? data.text
-            : `${prompt.value.trim()} ${data.text}`.trim()
         } catch (cause: unknown) {
           if (!disposed) recognitionError.value = cause instanceof TypeError
             ? 'Could not reach the local speech backend.'
@@ -75,6 +73,7 @@ export function useRecognition(language: Ref<'pl' | 'en'>, prompt: Ref<string>) 
         } finally {
           isTranscribing.value = false
         }
+        if (!disposed && unchangedDraft) await onTranscribed?.()
       }
       activeRecorder.start()
       isRecording.value = true
@@ -95,6 +94,26 @@ export function useRecognition(language: Ref<'pl' | 'en'>, prompt: Ref<string>) 
   })
 
   return { isRecording, isTranscribing, recognitionError, start, stop }
+}
+
+export async function transcribeBlob(blob: Blob, language: 'pl' | 'en', model: RecognitionModel, apiBase: string, signal?: AbortSignal): Promise<string> {
+  const audio = await toWav(blob)
+  signal?.throwIfAborted()
+  const response = await fetch(`${apiBase}/api/transcribe?language=${language}&model=${model}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'audio/wav' },
+    body: audio,
+    signal
+  })
+  const data: unknown = await response.json()
+  if (!response.ok) {
+    const detail = typeof data === 'object' && data !== null && 'detail' in data ? data.detail : null
+    throw new Error(typeof detail === 'string' ? detail : 'Could not recognize speech.')
+  }
+  if (typeof data !== 'object' || data === null || !('text' in data) ||
+      typeof data.text !== 'string' || !data.text.trim())
+    throw new Error('The server returned an invalid transcription.')
+  return data.text.trim()
 }
 
 async function toWav(blob: Blob): Promise<Blob> {
