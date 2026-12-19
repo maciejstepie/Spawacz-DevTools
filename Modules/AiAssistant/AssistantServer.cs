@@ -17,6 +17,7 @@ namespace Spawacz_DevTools
 		private readonly AssistantHotkeySignal _hotkeys = new AssistantHotkeySignal();
 		private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
 		private readonly StringBuilder _output = new StringBuilder();
+		private readonly AssistantLogBuffer _backendLogs = new AssistantLogBuffer();
 		private readonly object _processLock = new object();
 		private Process _process;
 		private AssistantProcessJob _processJob;
@@ -36,9 +37,11 @@ namespace Spawacz_DevTools
 			_frontendPort = frontendPort;
 			Address = $"http://127.0.0.1:{frontendPort}/";
 			_baseDirectory = baseDirectory ?? AppContext.BaseDirectory;
-			_api = new AssistantApi(_baseDirectory, frontendPort: frontendPort, voiceOptions: voiceOptions, hotkeys: _hotkeys, chatOptions: chatOptions);
+			_api = new AssistantApi(_baseDirectory, frontendPort: frontendPort, voiceOptions: voiceOptions, hotkeys: _hotkeys, chatOptions: chatOptions, logs: _backendLogs);
 		}
 
+		public string FrontendLogs => Output();
+		public string BackendLogs => _backendLogs.Snapshot();
 		public void SetHotkeyAvailable(bool available) => _hotkeys.SetAvailable(available);
 		public void PublishHotkey(bool pressed) => _hotkeys.Publish(pressed);
 
@@ -62,7 +65,6 @@ namespace Spawacz_DevTools
 			if (!File.Exists(cli))
 				throw new InvalidOperationException("Frontend dependencies are missing. Run pnpm install in " + frontend);
 
-			lock (_output) _output.Clear();
 			_stopping = false;
 			_ready = false;
 			var readySignal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -107,6 +109,7 @@ namespace Spawacz_DevTools
 			try
 			{
 				await _api.StartAsync(_shutdown.Token);
+				_backendLogs.Append($"{DateTimeOffset.Now:O} Backend started.");
 				lock (_processLock)
 				{
 					_shutdown.Token.ThrowIfCancellationRequested();
@@ -139,11 +142,13 @@ namespace Spawacz_DevTools
 				if (process.HasExited)
 					throw new InvalidOperationException("The assistant server stopped during startup.\n" + Output());
 			}
-			catch
+			catch (Exception ex)
 			{
+				_backendLogs.Append($"{DateTimeOffset.Now:O} Assistant startup failed: {ex}");
 				StopProcess();
 				process.Dispose();
 				await _api.StopAsync();
+				_backendLogs.Append($"{DateTimeOffset.Now:O} Backend stopped.");
 				_shutdown.Token.ThrowIfCancellationRequested();
 				throw;
 			}
@@ -164,6 +169,7 @@ namespace Spawacz_DevTools
 			_hotkeys.SetAvailable(false);
 			await Task.Run(StopProcess);
 			await _api.StopAsync();
+			_backendLogs.Append($"{DateTimeOffset.Now:O} Backend stopped.");
 		}
 
 		private void RecordOutput(string line)

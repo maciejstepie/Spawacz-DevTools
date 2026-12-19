@@ -25,6 +25,7 @@ namespace Spawacz_DevTools
 		private readonly AssistantHotkeySignal _hotkeys;
 		private readonly AssistantChatOptions _chatOptions;
 		private readonly AssistantDiagnostics _diagnostics;
+		private readonly AssistantLogBuffer _logs;
 		private readonly StoryKnowledge _storyKnowledge;
 		private readonly SemaphoreSlim _requestLock = new SemaphoreSlim(1, 1);
 		private readonly SemaphoreSlim _lifecycle = new SemaphoreSlim(1, 1);
@@ -32,7 +33,7 @@ namespace Spawacz_DevTools
 
 		public AssistantApi(string baseDirectory, OllamaClient ollama = null, int port = 21378, int frontendPort = 21377,
 			AssistantVoiceOptions voiceOptions = null, AssistantHotkeySignal hotkeys = null,
-			AssistantChatOptions chatOptions = null, AssistantDiagnostics diagnostics = null)
+			AssistantChatOptions chatOptions = null, AssistantDiagnostics diagnostics = null, AssistantLogBuffer logs = null)
 		{
 			_speech = new PiperSpeech(baseDirectory);
 			_storyKnowledge = new StoryKnowledge(baseDirectory);
@@ -47,6 +48,7 @@ namespace Spawacz_DevTools
 				|| _chatOptions.SystemPrompt.Length > 4000)
 				throw new ArgumentException("Invalid assistant chat settings.", nameof(chatOptions));
 			_diagnostics = diagnostics ?? new AssistantDiagnostics(_chatOptions.DiagnosticLogging);
+			_logs = logs;
 		}
 
 		public bool IsRunning => Volatile.Read(ref _app) != null;
@@ -74,6 +76,11 @@ namespace Spawacz_DevTools
 			var builder = WebApplication.CreateSlimBuilder();
 			builder.Logging.ClearProviders();
 			builder.Logging.AddDebug();
+			if (_logs != null)
+			{
+				builder.Logging.AddProvider(_logs);
+				builder.Logging.AddFilter<AssistantLogBuffer>("Microsoft", LogLevel.Warning);
+			}
 			builder.WebHost.ConfigureKestrel(options =>
 			{
 				options.Listen(IPAddress.Loopback, _port);

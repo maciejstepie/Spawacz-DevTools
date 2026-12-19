@@ -20,5 +20,6 @@
     <Compile Include="..\..\Modules\AiAssistant\AssistantChatOptions.cs" Link="AssistantChatOptions.cs" />
     <Compile Include="..\..\Modules\AiAssistant\StoryKnowledge.cs" Link="StoryKnowledge.cs" />
     <Compile Include="..\..\Modules\AiAssistant\AssistantDiagnostics.cs" Link="AssistantDiagnostics.cs" />
+    <Compile Include="..\..\Modules\AiAssistant\AssistantLogBuffer.cs" Link="AssistantLogBuffer.cs" />
   </ItemGroup>
 </Project>

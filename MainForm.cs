@@ -142,11 +142,13 @@ namespace Spawacz_DevTools
 				Font = new Font("Segoe UI", 9.5f), ForeColor = DashboardText, Tag = "keep"
 			};
 			_backendStatusLabel = new Label { Location = new Point(22, 158), Size = new Size(258, 24), Font = _assistantStatusLabel.Font, ForeColor = DashboardText, Tag = "keep" };
-			_ollamaStatusLabel = new Label { Location = new Point(22, 188), Size = new Size(258, 24), Font = _assistantStatusLabel.Font, ForeColor = DashboardText, Tag = "keep" };
+			_ollamaStatusLabel = new Label { Location = new Point(22, 184), Size = new Size(258, 24), Font = _assistantStatusLabel.Font, ForeColor = DashboardText, Tag = "keep" };
 			assistantPanel.Controls.AddRange(new Control[] { _assistantStatusLabel, _backendStatusLabel, _ollamaStatusLabel });
-			_assistantButton = AddCard(assistantPanel.Controls, "Start", 20, 231, 126, 43, ToggleAssistant);
-			_assistantRestartButton = AddCard(assistantPanel.Controls, "Restart", 156, 231, 126, 43, RestartAssistant);
-			_assistantOpenButton = AddCard(assistantPanel.Controls, "Open in browser", 20, 285, 262, 43, OpenAssistant);
+			_assistantButton = AddCard(assistantPanel.Controls, "Start", 20, 214, 126, 38, ToggleAssistant);
+			_assistantRestartButton = AddCard(assistantPanel.Controls, "Restart", 156, 214, 126, 38, RestartAssistant);
+			_assistantOpenButton = AddCard(assistantPanel.Controls, "Open in browser", 20, 258, 262, 38, OpenAssistant);
+			var assistantSettings = AddCard(assistantPanel.Controls, "Settings", 20, 302, 126, 38, OpenAssistantSettings);
+			var assistantLogs = AddCard(assistantPanel.Controls, "Logs", 156, 302, 126, 38, OpenAssistantLogs);
 			UpdateAssistantLabels();
 
 			Controls.Add(SectionLabel(Localizer.T("Quick actions"), 24, 255));
@@ -163,7 +165,7 @@ namespace Spawacz_DevTools
 			header.BackColor = DashboardSurface;
 			logo.BackColor = DashboardSurface;
 			assistantPanel.BackColor = DashboardSurface;
-			foreach (Button button in new[] { cleaner, downloader, base64, _syncButton, _proxyButton, _vpnButton, settings, _assistantRestartButton, _assistantOpenButton })
+			foreach (Button button in new[] { cleaner, downloader, base64, _syncButton, _proxyButton, _vpnButton, settings, _assistantRestartButton, _assistantOpenButton, assistantSettings, assistantLogs })
 				StyleDashboardButton(button);
 			StyleDashboardButton(_assistantButton, primary: true);
 			UpdateProxyUi();
@@ -208,6 +210,19 @@ namespace Spawacz_DevTools
 			using var settings = new SettingsForm();
 			Theme.Apply(settings);
 			if (settings.ShowDialog(this) == DialogResult.OK) RefreshEverything();
+		}
+
+		private void OpenAssistantSettings()
+		{
+			using var settings = new SettingsForm(assistantSettings: true);
+			Theme.Apply(settings);
+			if (settings.ShowDialog(this) == DialogResult.OK) RefreshEverything();
+		}
+
+		private void OpenAssistantLogs()
+		{
+			using var logs = new AssistantLogsForm(_assistant);
+			logs.ShowDialog(this);
 		}
 
 		private void RefreshEverything()

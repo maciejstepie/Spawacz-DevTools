@@ -28,9 +28,14 @@ The assistant panel also provides **Stop** and **Restart** without exiting
 DevTools. The browser has a pinned message composer, an opt-in voice auto-send
 checkbox, and a top-level **Diagnostics** tab.
 
-Use **Settings** in the main window or tray menu to configure the frontend
+Use **Settings** in the assistant panel to configure the frontend
 port, global push-to-talk, and optional continuous listening with a wake
 phrase, plus a default system prompt, style preset, and opt-in text logs.
+General application settings remain in the main window and tray menu.
+The assistant panel's **Logs** button shows recent Node and backend output from
+the current DevTools session, plus the tail of Ollama's
+`%LOCALAPPDATA%\Ollama\server.log` when available. DevTools does not control
+Ollama's logging or location. These logs may contain sensitive information.
 The browser supports locally saved chats and contextual follow-up questions.
 Choose a per-chat context window with a visible rolling-history notice for long
 conversations. Answers can be saved as WAV, and **Text to speech** generates
@@ -79,7 +84,7 @@ more accurate but slower). Place it in `Modules\AiAssistant\Runtime\whisper`.
 Choose the installed model under **Speech recognition model** in the assistant;
 Small is selected initially if installed. The choice is saved in browser storage.
 The CPU runtime is provided by Whisper.net, with an optional NVIDIA CUDA 12
-backend enabled in DevTools Settings. CUDA needs a compatible driver and
+backend enabled in DevTools assistant settings. CUDA needs a compatible driver and
 CUDA 12 toolkit DLLs on PATH; see [GPU setup](./docs/README.md#cpu-and-nvidia-gpu-recognition).
 The Diagnostics tab reports the loaded runtime and warns about CPU fallback.
 Windows 11 and the Visual C++ 2022
