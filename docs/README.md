@@ -76,7 +76,7 @@ changing the frontend port or using `localhost` instead of `127.0.0.1` uses
 separate storage. Save failures are displayed, and conflicting changes from
 another tab require a reload instead of overwriting its chats.
 
-DevTools **Settings** provides a global system prompt and default preset.
+The assistant panel's **Settings** provides a global system prompt and default preset.
 Restart DevTools after changing them. New chats inherit these defaults;
 existing chats keep their own settings. Use **Chat prompt and style** in the
 **Chat settings** sidebar card to override them for a chat (settings stack above
@@ -156,7 +156,14 @@ from the conversation, so a long chat does not stretch the sidebar.
 
 ## Diagnostic logs
 
-In DevTools **Settings**, opt in to **Save assistant diagnostic logs** and
+The assistant panel's **Logs** button shows recent Node and backend output from
+the current DevTools session, and the tail of
+`%LOCALAPPDATA%\Ollama\server.log` if Ollama writes there. Ollama runs
+independently, so its log may be unavailable or stored elsewhere. These service
+logs can contain sensitive information; they are separate from the opt-in
+conversation diagnostics below.
+
+In the assistant panel's **Settings**, opt in to **Save assistant diagnostic logs** and
 restart DevTools. Logging is disabled by default. Open the **Diagnostics** tab
 in the top navigation; it loads the latest 100 entries from the current server
 session. Click **Refresh logs** to update them:
@@ -180,7 +187,7 @@ does not delete its diagnostic entries.
 
 Speech recognition previously shipped only the CPU NoAVX runtime. CPU is still
 the default. For optional NVIDIA acceleration, enable **Prefer NVIDIA CUDA for
-speech recognition** in DevTools **Settings**, then fully exit and reopen
+speech recognition** in the assistant panel's **Settings**, then fully exit and reopen
 DevTools. The assistant's **Restart** button does not reload this process-wide
 native runtime setting.
 
@@ -221,7 +228,7 @@ speech would require a suitable expressive voice/model or another TTS engine.
 
 ## Global push-to-talk and continuous listening
 
-These features are disabled by default. In DevTools **Settings**, enable the
+These features are disabled by default. In the assistant panel's **Settings**, enable the
 desired options and restart DevTools. Open the assistant, select an installed
 model and the appropriate voice language, and allow microphone access.
 

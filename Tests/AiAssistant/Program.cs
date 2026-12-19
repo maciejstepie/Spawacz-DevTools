@@ -9,9 +9,36 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Spawacz_DevTools;
 
 SpeechRecognition.ConfigureRuntime(Environment.GetEnvironmentVariable("TEST_WHISPER_CUDA") == "1");
+{
+	var logs = new AssistantLogBuffer();
+	ILogger logger = logs.CreateLogger("test");
+	logger.LogWarning(new InvalidOperationException("test failure"), "Backend warning");
+	Check(logs.Snapshot().Contains("Backend warning") && logs.Snapshot().Contains("test failure"),
+		"Backend warning or exception was not captured.");
+	logs.Append(new string('x', 70000));
+	Check(logs.Snapshot().Length == 64000 && logs.Snapshot().EndsWith(Environment.NewLine),
+		"Backend logs were not bounded.");
+}
+{
+	var logs = new AssistantLogBuffer();
+	using var logApi = new AssistantApi(Path.GetTempPath(), new OllamaClient(new FailingOllama()), 0, logs: logs);
+	await logApi.StartAsync(CancellationToken.None);
+	using var logClient = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(logApi.Address) };
+	using HttpResponseMessage response = await logClient.GetAsync("/api/models");
+	Check(response.StatusCode == HttpStatusCode.BadGateway && logs.Snapshot().Contains("Ollama model listing failed"),
+		"Backend did not capture an Ollama failure.");
+	await logApi.StopAsync();
+	await logApi.StartAsync(CancellationToken.None);
+	using var restartedClient = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(logApi.Address) };
+	using HttpResponseMessage restartedResponse = await restartedClient.GetAsync("/api/models");
+	Check(restartedResponse.StatusCode == HttpStatusCode.BadGateway &&
+		logs.Snapshot().Split("Ollama model listing failed").Length == 3,
+		"Backend logs did not continue after restart.");
+}
 using var handler = new FakeOllama();
 using var api = new AssistantApi(Path.GetTempPath(), new OllamaClient(handler), 0);
 await api.StartAsync(CancellationToken.None);
@@ -679,6 +706,12 @@ async Task ExpectStatus<T>(string path, T body, HttpStatusCode expected)
 static void Check(bool condition, string message)
 {
 	if (!condition) throw new InvalidOperationException(message);
+}
+
+internal sealed class FailingOllama : HttpMessageHandler
+{
+	protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+		=> throw new HttpRequestException("Ollama unavailable for test.");
 }
 
 internal sealed class FakeOllama : HttpMessageHandler
