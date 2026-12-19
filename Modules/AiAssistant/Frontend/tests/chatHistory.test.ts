@@ -53,9 +53,23 @@ test('story mode reserves context and survives saved chat validation', () => {
   assert.throws(() => parseChatHistory(JSON.stringify({ version: 1, chats: [{ ...chat, storyMode: 'unknown' }], activeId: 'story' })), /invalid/)
   assert.throws(() => parseChatHistory(JSON.stringify({ version: 1, chats: [{ ...chat, storyEpisode: 's02e99' }], activeId: 'story' })), /invalid/)
   assert.throws(() => chatRequest('qwen', [], 'Hello', '', 'Default', 8192, 'lost-hatch'), /story episode/)
-  assert.throws(() => chatRequest('qwen', [], 'Hello', '', 'Default', 8192, undefined, 's02e01'), /Enable story mode/)
+  assert.throws(() => chatRequest('qwen', [], 'Hello', '', 'Default', 8192, undefined, 's02e01'), /legacy story mode/)
   const legacy = { ...chat, storyEpisode: undefined }
   assert.equal(parseChatHistory(JSON.stringify({ version: 1, chats: [legacy], activeId: 'story' })).chats[0]?.storyEpisode, undefined)
+})
+
+test('character story preserves the situation and labels earlier speakers', () => {
+  const config = { storyPack: 'lost', storyCheckpoint: 's02e03', storyPlayer: 'jack', storySpeaker: 'sayid', storySituation: 'Debate turtles.' }
+  const messages = [{ role: 'user' as const, content: 'Kate?' }, { role: 'assistant' as const, content: 'Hello.', speaker: 'kate' }]
+  const request = chatRequest('qwen', messages, 'Sayid?', '', 'Default', 16384, 'story', undefined, config)
+  assert.equal(request.storySpeaker, 'sayid')
+  assert.equal(request.storySituation, 'Debate turtles.')
+  assert.deepEqual(request.messages[1], { role: 'assistant', content: '[kate] Hello.' })
+  const chat = { id: 'group', title: 'Turtles', model: 'qwen', systemPrompt: '', preset: 'Default', storyMode: 'story', ...config, messages }
+  assert.equal(parseChatHistory(JSON.stringify({ version: 1, chats: [chat], activeId: 'group' })).chats[0]?.messages[1]?.speaker, 'kate')
+  assert.throws(() => chatRequest('qwen', [], 'hi', '', 'Default', 16384, 'story', undefined, { ...config, storySpeaker: 'jack' }), /distinct characters/)
+  assert.throws(() => chatRequest('qwen', [], 'hi', '', 'Default', 16384, 'story', undefined, { ...config, storySituation: '🐢'.repeat(251) }), /1,000/)
+  assert.throws(() => parseChatHistory(JSON.stringify({ version: 1, chats: [{ ...chat, storyPlayer: 'INVALID!' }], activeId: 'group' })), /invalid/)
 })
 
 test('saved chats restore context and reject corrupt or unpaired history', () => {

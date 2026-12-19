@@ -138,6 +138,15 @@ namespace Spawacz_DevTools
 				diagnosticLogging = _diagnostics.Enabled,
 				storyScenarios = StoryKnowledge.Scenarios
 			}));
+			app.MapGet("/api/story-packs", () =>
+			{
+				try { return Results.Json(new { packs = _storyKnowledge.GetPacks() }); }
+				catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+				{
+					app.Logger.LogWarning(ex, "Story packs could not be loaded");
+					return Error(StatusCodes.Status503ServiceUnavailable, "Could not load story packs: " + ex.Message);
+				}
+			});
 			app.MapGet("/api/diagnostics", () => Results.Json(_diagnostics.Snapshot()));
 			app.MapPost("/api/diagnostics/clear", () =>
 			{
@@ -221,11 +230,15 @@ namespace Spawacz_DevTools
 				if (request.ContextTokens != 8192 && request.ContextTokens != 16384 && request.ContextTokens != 32768
 					&& request.ContextTokens != 65536 && request.ContextTokens != 131072)
 					return Error(StatusCodes.Status422UnprocessableEntity, "Choose a supported context size.");
-				if (request.StoryMode != null && request.StoryMode != "lost-hatch")
+				if (request.StoryMode != null && request.StoryMode != "lost-hatch" && request.StoryMode != "story")
 					return Error(StatusCodes.Status422UnprocessableEntity, "Choose a valid story mode.");
-				if ((request.StoryMode != null && !StoryKnowledge.IsSupportedEpisode(request.StoryEpisode))
-					|| (request.StoryMode == null && request.StoryEpisode != null))
+				if ((request.StoryMode == "lost-hatch" && !StoryKnowledge.IsSupportedEpisode(request.StoryEpisode))
+					|| (request.StoryMode != "lost-hatch" && request.StoryEpisode != null))
 					return Error(StatusCodes.Status422UnprocessableEntity, "Choose a supported story episode with story mode enabled.");
+				bool characterStory = request.StoryMode == "story";
+				if (!characterStory && (request.StoryPack != null || request.StoryCheckpoint != null
+					|| request.StoryPlayer != null || request.StorySpeaker != null || request.StorySituation != null))
+					return Error(StatusCodes.Status422UnprocessableEntity, "Enable story mode before choosing a world or characters.");
 				int characterBudget = request.ContextTokens - 2048 - Encoding.UTF8.GetByteCount(systemPrompt) - 512
 					- (request.StoryMode == null ? 0 : StoryKnowledge.ContextReserve);
 				if (!ValidMessages(messages, characterBudget))
@@ -236,10 +249,16 @@ namespace Spawacz_DevTools
 				{
 					try
 					{
-						string story = _storyKnowledge.BuildContext(messages[messages.Count - 1].Content, request.StoryEpisode);
+						string story = characterStory
+							? _storyKnowledge.BuildCharacterContext(request.StoryPack, request.StoryCheckpoint, request.StoryPlayer, request.StorySpeaker, request.StorySituation)
+							: _storyKnowledge.BuildContext(messages[messages.Count - 1].Content, request.StoryEpisode);
 						if (Encoding.UTF8.GetByteCount(story) > StoryKnowledge.ContextReserve)
 							return Error(StatusCodes.Status422UnprocessableEntity, "Story context exceeds its reserved budget.");
 						composed = string.IsNullOrEmpty(composed) ? story : composed + "\n\n" + story;
+					}
+					catch (ArgumentException ex)
+					{
+						return Error(StatusCodes.Status422UnprocessableEntity, ex.Message);
 					}
 					catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
 					{
@@ -413,6 +432,11 @@ namespace Spawacz_DevTools
 			public int ContextTokens { get; set; } = 16384;
 			public string StoryMode { get; set; }
 			public string StoryEpisode { get; set; }
+			public string StoryPack { get; set; }
+			public string StoryCheckpoint { get; set; }
+			public string StoryPlayer { get; set; }
+			public string StorySpeaker { get; set; }
+			public string StorySituation { get; set; }
 		}
 
 		private static bool ValidMessages(List<AssistantChatMessage> messages, int characterBudget)

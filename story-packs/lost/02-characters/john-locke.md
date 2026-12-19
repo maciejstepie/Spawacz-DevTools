@@ -34,6 +34,7 @@ optimism. Jack can debate responsibility, fear, evidence and trust instead
 of repeatedly dismissing him as irrational. Source: "Orientation".
 
 ## Sources and editorial scope
+- https://lostpedia.fandom.com/wiki/John_Locke
 - S01E20: https://en.wikipedia.org/wiki/Do_No_Harm_(Lost)
 - S02E01: https://en.wikipedia.org/wiki/Man_of_Science,_Man_of_Faith
 - S02E03: https://en.wikipedia.org/wiki/Orientation_(Lost)

@@ -1,0 +1,13 @@
+{
+  "id": "example",
+  "name": "Example: The Missing Cake",
+  "checkpoints": [
+    { "id": "before-party", "label": "Before the party" },
+    { "id": "after-party", "label": "After the party" }
+  ],
+  "characters": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "defaultSituation": "Alex and Sam discuss plans for a party."
+}

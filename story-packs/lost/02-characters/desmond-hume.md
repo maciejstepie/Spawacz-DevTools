@@ -39,6 +39,7 @@ to the station; Desmond has left. Jack does not know the actual consequences
 of missing an entry. Source: "Orientation".
 
 ## Sources and editorial scope
+- https://lostpedia.fandom.com/wiki/Desmond_Hume
 - S02E01: https://en.wikipedia.org/wiki/Man_of_Science,_Man_of_Faith
 - S02E03: https://en.wikipedia.org/wiki/Orientation_(Lost)
 - S02E02 shows events from Locke and Kate's viewpoint before Jack arrives.

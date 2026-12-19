@@ -6,7 +6,9 @@ const {
   prompt, answer, error, isLoading, models, model, modelError, isLoadingModels, loadModels, submitQuestion,
   chats, activeId, messages, pendingQuestion, systemPrompt, preset, presets, settingsError, storageError,
   chatSettingsReady, newChat, selectChat, deleteChat, updateChatOptions, persist, clearSavedChats, loadChatSettings,
-  contextTokens, contextNotice, storyMode, storyEpisode, storyScenarios
+  contextTokens, contextNotice, storyMode, storyEpisode, storyScenarios,
+  storyCharacters, storyPlayer, storySpeaker, storySituation,
+  storyPacks, storyPack, storyCheckpoint, storyPackError, storyCheckpoints, loadStoryPacks, changeStoryPack, changeStoryMode
 } = useAssistant()
 const { language, readAloud, isPreparing, isPlaying, speechError, generatedLanguage, read, play, reset, stopPlayback, download } = useSpeech()
 const recognitionModel = ref<RecognitionModel>('base')
@@ -248,9 +250,14 @@ onScopeDispose(() => {
         </UCard>
         <AssistantChatSettings v-model:preset="preset" v-model:system-prompt="systemPrompt" v-model:context-tokens="contextTokens"
           v-model:story-mode="storyMode" v-model:story-episode="storyEpisode" :story-scenarios="storyScenarios"
+          v-model:story-player="storyPlayer" v-model:story-speaker="storySpeaker" v-model:story-situation="storySituation"
+          v-model:story-pack="storyPack" v-model:story-checkpoint="storyCheckpoint"
+          :story-characters="storyCharacters"
+          :story-packs="storyPacks" :story-checkpoints="storyCheckpoints" :story-pack-error="storyPackError"
           :chats="chats" :active-id="activeId" :busy="chatBusy" :ready="chatSettingsReady" :presets="presets"
           :storage-error="storageError" :settings-error="settingsError" @change-chat="changeChat" @remove-chat="removeChat"
-          @reset-chats="resetChats" @persist="persist" @load-chat-settings="loadChatSettings" @update-options="updateChatOptions" />
+          @reset-chats="resetChats" @persist="persist" @load-chat-settings="loadChatSettings" @update-options="updateChatOptions"
+          @change-story-pack="changeStoryPack" @change-story-mode="changeStoryMode" @load-story-packs="loadStoryPacks" />
         <AssistantVoiceInputSettings v-model="recognitionModel" :busy="chatBusy" :models="recognitionModels"
           :models-error="recognitionModelsError" :selected-available="selectedRecognitionAvailable" :voice-settings="voiceSettings"
           :voice-settings-error="voiceSettingsError" :hotkey-error="hotkeyError" :hotkey-armed="hotkeyArmed" :hotkey-arming="hotkeyArming"
@@ -268,6 +275,7 @@ onScopeDispose(() => {
           :model="model" :chat-settings-ready="chatSettingsReady" @ask="ask()" @record="recordQuestion"
           @stop-recording="stopRecording" @begin-push-to-talk="beginPushToTalk" @end-push-to-talk="endPushToTalk" />
         <AssistantConversation ref="conversation" :messages="messages" :pending-question="pendingQuestion" :error="error"
+          :story-characters="storyCharacters"
           :context-notice="contextNotice" :is-loading="isLoading" :answer="answer" :is-preparing="isPreparing"
           :is-playing="isPlaying" :is-recording="isRecording" :is-transcribing="isTranscribing"
           :continuous-processing="continuous.processing.value" :chat-busy="chatBusy" :speech-error="speechError"

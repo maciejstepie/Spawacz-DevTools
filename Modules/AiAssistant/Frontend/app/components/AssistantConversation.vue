@@ -15,6 +15,7 @@ defineProps<{
   continuousProcessing: boolean
   chatBusy: boolean
   speechError: string
+  storyCharacters: { label: string, value: string }[]
 }>()
 const emit = defineEmits<{ play: [], stop: [], save: [] }>()
 const answerElement = ref<HTMLElement | null>(null)
@@ -35,7 +36,7 @@ defineExpose({ getAnswerText: () => answerElement.value?.innerText.trim() ?? '' 
     <div class="min-h-16" aria-live="polite">
       <article v-for="(message, index) in messages" :key="index"
         class="mb-4 rounded-lg p-4" :class="message.role === 'user' ? 'bg-emerald-50' : 'bg-slate-50'">
-        <h3 class="mb-2 text-xs font-semibold">{{ message.role === 'user' ? 'You' : 'Assistant' }}</h3>
+        <h3 class="mb-2 text-xs font-semibold">{{ message.role === 'user' ? 'You' : (storyCharacters.find(character => character.value === message.speaker)?.label ?? 'Assistant') }}</h3>
         <p v-if="message.role === 'user'" class="whitespace-pre-wrap break-words text-slate-700">{{ message.content }}</p>
         <div v-else :ref="index === messages.length - 1 ? setAnswerElement : undefined"
           class="answer-content break-words text-slate-700" v-html="renderMarkdown(message.content)" />

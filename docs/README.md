@@ -99,57 +99,34 @@ including after reload; omitted turns are not summarized and the model cannot
 remember them. Shorten instructions or increase the context if the new question
 alone does not fit. Automatic summarization is not implemented.
 
-## Story mode: Lost
+## Story role-play
 
-Start a new chat and select **Lost: Jack and Locke** under **Chat settings →
-Story mode**, then choose a named episode under **Scenario**. You play Locke
-and the model plays Jack at the **start** of that episode. Only knowledge
-learned in earlier episodes is available. The default is S02E03, "Orientation".
-Mode and episode are saved per chat and locked after the first successful
-turn; start a new chat to change them without importing future knowledge.
-Older story chats without a saved episode remain readable but cannot submit
-new questions; start a new chat rather than reusing their unfiltered history.
+Start a new chat and choose **Story role-play** under **Chat settings → Story
+mode**. Select a world, timeline checkpoint, your character, the next AI
+speaker, and a current situation. The situation can be invented, such as Jack
+and Kate discussing turtles. Change **Next AI speaker** between turns for a
+group conversation; earlier messages are treated as shared dialogue.
 
-Put the story pack at `story-packs\lost` alongside the application or in an
-ancestor directory. In a development checkout this can be the repository's
-`story-packs\lost` folder, so notes do not need to be stored on the system
-drive. The pack must include `02-characters\jack-hatch-scene.md` and
-`03-locations\the-swan.md`, plus the selected episode-named Markdown file in
-`scenarios`, for example `scenarios\S02E03 - Orientation.md`. Scenario files
-describe only the starting situation; do not put future plot outlines there.
-Existing browser-saved chats still use the browser's usual storage.
+The checkpoint is its starting point: only earlier dated notes are loaded.
+Each AI speaker receives only their own authored perspective, not the other
+characters' private files. World, checkpoint, player and situation are saved
+and locked after the first successful turn. The speaker can change. Older
+Lost chats retain their original Jack-and-Locke scene; those without an episode
+remain readable but cannot submit new turns.
 
-Character and location files use `perspective: jack` in their YAML front matter,
-`## General info` for spoiler-safe baseline facts, and `## S02E01 - Topic`
-(or simply `## S02E01`) for facts Jack learns during an episode. Entries unlock
-only when their episode is **earlier than** the selected scenario. Optional
-`known_after: S02E01` hides an entire file, including its general info, until
-after that episode. General info must never conceal future revelations.
-Entries are observations or reports available to Jack, not everything shown
-to the audience. Desmond's parallel scenes in S02E02 do not automatically
-become Jack's memories.
+Packs live under `story-packs` alongside the app or in an ancestor directory.
+The included Lost pack supports eight characters and four starting episodes
+(S02E01–S02E04), with incomplete knowledge notes. The example pack demonstrates
+an original world. See [story pack instructions](../story-packs/README.md) to
+create a world, add characters and checkpoints, and understand privacy limits.
 
-Supported scenarios are S02E01-S02E04. At the start of S02E01 Jack has not
-entered the hatch; at S02E02/S02E03 he recognizes Desmond but does not yet know
-the protocol; at S02E04 he knows the film, alarm, numbers and reset.
-The loader always includes the general info and latest eligible episode entry
-from the Jack and hatch files. Other eligible entries are keyword-ranked, with
-extra weight for titles/headings, and selected within the remaining budget.
-Old stage-only notes and files without Jack's perspective are excluded.
-Source/editor sections and unsupported prerequisite/spoiler-block metadata
-are not retrieved. Malformed or missing required scene files produce an error.
-
-This prototype does not implement embeddings, automatic per-character
-viewpoint inference, unlockable clues, or a running simulation of episode
-events. User statements can add new events during play. A local model can
-still invent facts or recall spoilers from training despite filtered notes.
-
-Story mode reserves 4,096 context-budget units for its instructions and notes,
-so older turns can be omitted earlier. The model's existing chat prompt and
-style preset still apply and may conflict with the scene. The pack's notes are
-partially verified summaries; check their source index and licensing before
-redistribution. Diagnostic logging, when enabled, includes retrieved notes in
-the recorded Ollama request.
+Story mode reserves 4,096 UTF-8 bytes for instructions, the situation and
+notes. If those do not fit, the request fails rather than silently dropping
+facts. Older conversation turns may be omitted as described above. The app
+does not infer knowledge, simulate presence or prevent a model from inventing
+events or recalling spoilers. Existing system prompts and presets still apply
+and may conflict with the scene. Diagnostic logging, when enabled, records
+the selected character's notes and conversation.
 
 On desktop, settings fill the available viewport height and scroll independently
 from the conversation, so a long chat does not stretch the sidebar.

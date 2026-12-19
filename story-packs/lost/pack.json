@@ -1,0 +1,21 @@
+{
+  "id": "lost",
+  "name": "Lost",
+  "checkpoints": [
+    { "id": "s02e01", "label": "Start of S02E01 - Man of Science, Man of Faith" },
+    { "id": "s02e02", "label": "Start of S02E02 - Adrift" },
+    { "id": "s02e03", "label": "Start of S02E03 - Orientation" },
+    { "id": "s02e04", "label": "Start of S02E04 - Everybody Hates Hugo" }
+  ],
+  "characters": [
+    { "id": "jack", "name": "Jack Shephard" },
+    { "id": "locke", "name": "John Locke" },
+    { "id": "kate", "name": "Kate Austen" },
+    { "id": "sayid", "name": "Sayid Jarrah" },
+    { "id": "hurley", "name": "Hugo \"Hurley\" Reyes" },
+    { "id": "sawyer", "name": "James \"Sawyer\" Ford" },
+    { "id": "charlie", "name": "Charlie Pace" },
+    { "id": "claire", "name": "Claire Littleton" }
+  ],
+  "defaultSituation": "The survivors meet to talk."
+}

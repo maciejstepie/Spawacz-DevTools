@@ -3,7 +3,13 @@
 ## Primary reference
 - Lostpedia: https://lostpedia.fandom.com/wiki/Main_Page
 - Intended use: discover article taxonomy, aliases, cross-links, episode references, and subject coverage.
-- Access note: automated retrieval of Lostpedia pages was blocked during this initial pass. This starter batch is therefore not represented as a direct scrape or exhaustive Lostpedia extraction.
+- Access note: direct article pages returned HTTP 403, but Lostpedia's public
+  MediaWiki API was accessible for character introductions and category
+  listings. Links in individual files identify reference articles; an
+  introduction check does not verify every episode-specific claim.
+- Season 1 and 2 category listings include hundreds of entries, including
+  unnamed roles and overlapping characters. The current profiles are not an
+  exhaustive inventory of all named characters.
 
 ## Accessible cross-check references
 - Disney+ series overview: https://www.disneyplus.com/browse/entity-466b3994-b574-44f1-88bc-63707507a6cb
@@ -20,6 +26,11 @@ All files in Batch 01 are starter summaries. Before production use:
 3. Separate television canon from official games, ARG material, podcasts, and other supplemental sources.
 4. Record unresolved ambiguities rather than forcing an answer.
 5. Review the Lostpedia license before reusing any wiki-derived material. Prefer independently written summaries and seek legal advice for commercial use.
+
+Subsequent character additions use Lostpedia article introductions where
+linked and, where listed, Wikipedia episode summaries as separate checks.
+Coverage and verification vary by profile; neither source establishes what
+Jack personally knows without examining the relevant scenes.
 
 ## Hatch character expansion (2026-12-18)
 

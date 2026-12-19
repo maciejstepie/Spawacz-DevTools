@@ -1,10 +1,16 @@
 # Lost Knowledge Library
 
-Local Markdown knowledge for playing Locke opposite Jack. These are original,
+Local Markdown knowledge for Lost role-play. These are original,
 partially verified summaries, not copied episode dialogue or a complete wiki.
 
+The current character-selectable mode uses `pack.json` and `perspectives/`.
+See [story pack instructions](../README.md) for the universal format. Eight
+characters and four season-two starting points are currently available; their
+individual notes are concise, not complete character knowledge. A custom
+situation is independent of the selected episode.
+
 ## Files
-- `02-characters/`: Jack-facing profiles of Jack, Locke and Desmond.
+- `02-characters/`: Jack-facing profiles and separate editorial character notes.
 - `03-locations/the-swan.md`: Jack's discoveries about the hatch.
 - `scenarios/`: one starting situation per supported episode, with episode
   titles in the filenames, such as `S02E03 - Orientation.md`.
@@ -41,23 +47,40 @@ S02E01** includes earlier entries, not S02E01 itself. An optional front-matter
 field `known_after: S02E01` hides the whole profile, including General info,
 until a later episode. Desmond's profile uses this for Jack's recognition.
 
-The app's current perspective is always Jack. A character's private flashback
+The following legacy format is used by older Jack-and-Locke chats. A character's private flashback
 must not be put in Jack's notes unless he knows it. Label interpretations,
 beliefs and reports instead of presenting them as independently verified canon.
 Omitted episodes mean no authored entry, not that Jack experienced nothing.
 
+The older `02-characters` profiles marked `perspective: character` and sections titled
+`## Private SxxEyy` are editorial notes only: the current runtime does not
+load them as character-selectable perspectives. Their episode labels identify
+when the audience sees the information, not necessarily when it happened or
+when the character learned it. A `known_after` gate can be conservative
+rather than the exact episode Jack first learned a fact.
+
+Character coverage is incomplete. Many season-one and season-two named
+characters still need profiles and episode-by-episode research; existing
+profiles are concise and are not complete biographies.
+
 ## Scenarios and retrieval
 
-Supported starting episodes: S02E01, S02E02, S02E03 and S02E04. Scenario files
+Supported starting episodes: S02E01, S02E02, S02E03 and S02E04. Legacy scenario files
 contain only the situation at the episode's beginning, not its future plot.
 The selected scenario cannot be changed after a successful chat turn.
 
-The app always includes General info and the latest eligible episode entry
+For legacy Jack-and-Locke chats, the app always includes General info and the latest eligible episode entry
 from the Jack and hatch files. Keep those compact; use one entry per episode
 in these two required files. Other eligible character entries are retrieved
 by keyword relevance within the remaining budget. The total story context,
 including scenario and role instructions, is limited to 4,096 UTF-8 bytes.
 Editorial/source sections and old stage headings are not retrieved.
+
+New character-selectable chats use only the selected speaker's file in
+`perspectives/`. Its `## General info` is baseline knowledge before S02E01;
+`## After s02e01` becomes available at S02E02 and later. Other characters'
+private notes are not included. All eligible sections must fit the shared
+4,096-byte story reserve.
 
 At S02E01 Jack is above the opened shaft. At S02E02/S02E03 he recognizes
 Desmond but has not learned the protocol. At S02E04 he knows the film,

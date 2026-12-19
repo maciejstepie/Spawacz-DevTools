@@ -203,9 +203,21 @@ await ExpectStatus("/api/chat", new { prompt = "hello", model = "remote:cloud" }
 	string characters = Path.Combine(root, "story-packs", "lost", "02-characters");
 	string locations = Path.Combine(root, "story-packs", "lost", "03-locations");
 	string scenarios = Path.Combine(root, "story-packs", "lost", "scenarios");
+	string perspectives = Path.Combine(root, "story-packs", "lost", "perspectives");
 	Directory.CreateDirectory(characters);
 	Directory.CreateDirectory(locations);
 	Directory.CreateDirectory(scenarios);
+	Directory.CreateDirectory(perspectives);
+	File.WriteAllText(Path.Combine(root, "story-packs", "lost", "pack.json"),
+		"{\"id\":\"lost\",\"name\":\"Lost\",\"checkpoints\":[{\"id\":\"s02e01\",\"label\":\"Start of S02E01\"},"
+		+ "{\"id\":\"s02e02\",\"label\":\"Start of S02E02\"},{\"id\":\"s02e03\",\"label\":\"Start of S02E03\"}],"
+		+ "\"characters\":[{\"id\":\"jack\",\"name\":\"Jack Shephard\"},{\"id\":\"kate\",\"name\":\"Kate Austen\"},"
+		+ "{\"id\":\"sayid\",\"name\":\"Sayid Jarrah\"}],\"defaultSituation\":\"Talk\"}");
+	File.WriteAllText(Path.Combine(perspectives, "kate.md"),
+		"---\nperspective: kate\n---\n# Kate\n## General info\nKATE_PRIVATE\n"
+		+ "## After s02e01 - Past\nKATE_EARLIER\n## After s02e03 - Future\nKATE_FUTURE\n");
+	File.WriteAllText(Path.Combine(perspectives, "sayid.md"),
+		"---\nperspective: sayid\n---\n# Sayid\n## General info\nSAYID_PRIVATE\n");
 	foreach (var scenario in StoryKnowledge.Scenarios)
 		File.WriteAllText(Path.Combine(scenarios, scenario.Key.ToUpperInvariant() + " - " + scenario.Value + ".md"), "# " + scenario.Value + "\nThe selected scene begins.");
 	File.WriteAllText(Path.Combine(characters, "jack-hatch-scene.md"),
@@ -215,7 +227,11 @@ await ExpectStatus("/api/chat", new { prompt = "hello", model = "remote:cloud" }
 		+ "## S02E01\nJack recognizes Desmond at the computer.\n"
 		+ "## S02E03\nJack learns the protocol.\n");
 	File.WriteAllText(Path.Combine(characters, "desmond-hume.md"),
-		"---\nperspective: jack\nknown_after: S02E01\n---\n# Desmond\n## General info\nDESMOND_BASELINE\n");
+		"---\nperspective: jack\nknown_after: S02E01\n---\n# Desmond\n## General info\nDESMOND_BASELINE\n"
+		+ "## Private S01E01 - Desmond\nPRIVATE_DESMOND_SECRET\n");
+	File.WriteAllText(Path.Combine(characters, "private-character.md"),
+		"---\nperspective: character\n---\n# Desmond\n## General info\nCHARACTER_ONLY_SECRET\n"
+		+ "## S01E01 - Desmond\nCHARACTER_ONLY_EVENT\n");
 	File.WriteAllText(Path.Combine(locations, "the-swan.md"),
 		"---\nperspective: jack\n---\n# The Hatch\n## General info\nJack's observations only.\n"
 		+ "## S01E25\nThe shaft is open.\n## S02E01\nA computer is here.\n"
@@ -233,6 +249,47 @@ await ExpectStatus("/api/chat", new { prompt = "hello", model = "remote:cloud" }
 			Check(body.RootElement.GetProperty("storyScenarios").GetProperty("s02e03").GetString() == "Orientation",
 				"Named episode scenarios were not exposed to the frontend.");
 		}
+		using (HttpResponseMessage settings = await storyClient.GetAsync("/api/story-packs"))
+		{
+			using JsonDocument body = JsonDocument.Parse(await settings.Content.ReadAsStringAsync());
+			Check(body.RootElement.GetProperty("packs")[0].GetProperty("id").GetString() == "lost",
+				"Story packs were not exposed to the frontend.");
+			Check(body.RootElement.GetProperty("packs")[0].GetProperty("characters")[1].GetProperty("name").GetString() == "Kate Austen",
+				"Story character names were not exposed to the frontend.");
+		}
+		foreach (string speaker in new[] { "kate", "sayid" })
+		{
+			using HttpResponseMessage response = await storyClient.PostAsJsonAsync("/api/chat",
+				new { prompt = "What about turtles?", storyMode = "story", storyPack = "lost", storyCheckpoint = "s02e03",
+					storyPlayer = "jack", storySpeaker = speaker, storySituation = "A debate about turtles." });
+			response.EnsureSuccessStatusCode();
+			string context = storyHandler.LastRequest.GetProperty("messages")[0].GetProperty("content").GetString();
+			Check(context.Contains("Jack Shephard") && context.Contains("A debate about turtles.")
+				&& !context.Contains("selected scene begins") && !context.Contains("Jack is practical.")
+				&& context.Contains("KATE_PRIVATE") == (speaker == "kate")
+				&& context.Contains("KATE_EARLIER") == (speaker == "kate")
+				&& !context.Contains("KATE_FUTURE")
+				&& context.Contains("SAYID_PRIVATE") == (speaker == "sayid"),
+				"Custom situation or per-character episode filtering failed: " + speaker);
+		}
+		foreach (object invalidStory in new object[]
+		{
+			new { prompt = "Hello", storyMode = "story", storyPack = "lost", storyCheckpoint = "s02e03", storyPlayer = "jack", storySpeaker = "jack", storySituation = "Talk" },
+			new { prompt = "Hello", storyMode = "story", storyPack = "lost", storyCheckpoint = "s02e03", storyPlayer = "jack", storySpeaker = "unknown", storySituation = "Talk" },
+			new { prompt = "Hello", storyMode = "story", storyPack = "lost", storyCheckpoint = "s02e03", storyPlayer = "jack", storySpeaker = "kate", storySituation = " " },
+			new { prompt = "Hello", storyMode = "story", storyPack = "lost", storyCheckpoint = "s02e03", storyPlayer = "jack", storySpeaker = "kate", storySituation = new string('x', 1001) },
+			new { prompt = "Hello", storyPlayer = "jack", storySpeaker = "kate", storySituation = "Talk" }
+		})
+		{
+			using HttpResponseMessage response = await storyClient.PostAsJsonAsync("/api/chat", invalidStory);
+			Check(response.StatusCode == HttpStatusCode.UnprocessableEntity, "Invalid character story was accepted.");
+		}
+		File.WriteAllText(Path.Combine(perspectives, "kate.md"),
+			"---\nperspective: kate\n---\n## General info\nKate.\n## After missing-checkpoint\nUNKNOWN_EVENT\n");
+		using (HttpResponseMessage response = await storyClient.PostAsJsonAsync("/api/chat",
+			new { prompt = "Hello", storyMode = "story", storyPack = "lost", storyCheckpoint = "s02e03",
+				storyPlayer = "jack", storySpeaker = "kate", storySituation = "Talk" }))
+			Check(response.StatusCode == HttpStatusCode.ServiceUnavailable, "An unknown note checkpoint was silently accepted.");
 		foreach (string episode in StoryKnowledge.Scenarios.Keys)
 		{
 			using HttpResponseMessage response = await storyClient.PostAsJsonAsync("/api/chat",
@@ -240,7 +297,9 @@ await ExpectStatus("/api/chat", new { prompt = "hello", model = "remote:cloud" }
 			response.EnsureSuccessStatusCode();
 			string context = storyHandler.LastRequest.GetProperty("messages")[0].GetProperty("content").GetString();
 			Check(context.Contains("Jack is practical.") && context.Contains("START of " + episode.ToUpperInvariant())
-				&& !context.Contains("HIDDEN_REVELATION") && !context.Contains("UNDATED_SPOILER"),
+				&& !context.Contains("HIDDEN_REVELATION") && !context.Contains("UNDATED_SPOILER")
+				&& !context.Contains("PRIVATE_DESMOND_SECRET") && !context.Contains("CHARACTER_ONLY_SECRET")
+				&& !context.Contains("CHARACTER_ONLY_EVENT"),
 				"Story baseline, scenario or cutoff filtering failed.");
 			bool afterEntry = episode != "s02e01";
 			bool afterOrientation = episode == "s02e04";
@@ -280,8 +339,30 @@ await ExpectStatus("/api/chat", new { prompt = "hello", model = "remote:cloud" }
 if (Environment.GetEnvironmentVariable("TEST_LOST_STORY_PACK") is string storyRoot && !string.IsNullOrWhiteSpace(storyRoot))
 {
 	var knowledge = new StoryKnowledge(storyRoot);
+	var lost = knowledge.GetPacks().Single(pack => pack.Id == "lost");
+	foreach (var character in lost.Characters)
+	{
+		string speaker = character.Id;
+		string player = speaker == "jack" ? "locke" : "jack";
+		string context = knowledge.BuildCharacterContext("lost", "s02e03", player, speaker, "A discussion about turtles.");
+		Check(context.Contains("A discussion about turtles.") && context.Contains(character.Name)
+			&& Encoding.UTF8.GetByteCount(context) <= StoryKnowledge.ContextReserve,
+			"Character perspective could not be loaded: " + speaker);
+	}
+	string kateEarly = knowledge.BuildCharacterContext("lost", "s02e01", "jack", "kate", "A discussion about turtles.");
+	string kateLater = knowledge.BuildCharacterContext("lost", "s02e03", "jack", "kate", "A discussion about turtles.");
+	string kateAfter = knowledge.BuildCharacterContext("lost", "s02e04", "jack", "kate", "A discussion about turtles.");
+	Check(!kateEarly.Contains("Desmond") && kateLater.Contains("Desmond") && !kateLater.Contains("damages the computer")
+		&& kateAfter.Contains("damages the computer")
+		&& !kateLater.Contains("## After s02e03") && !kateLater.Contains("former Iraqi"),
+		"Kate's actual perspective or episode cutoff is incorrect.");
+	string exampleEarly = knowledge.BuildCharacterContext("example", "before-party", "alex", "sam", "Discuss the party.");
+	string exampleLate = knowledge.BuildCharacterContext("example", "after-party", "alex", "sam", "Discuss the party.");
+	Check(!exampleEarly.Contains("moved the cake") && exampleLate.Contains("moved the cake")
+		&& !exampleLate.Contains("Alex saw the cake"), "Custom pack checkpoint or perspective filtering failed.");
 	string early = knowledge.BuildContext("Desmond, Swan, Kelvin, alarm, protocol", "s02e01");
-	Check(!early.Contains("Desmond") && !early.Contains("108 minutes") && !early.Contains("Marvin Candle"),
+	Check(!early.Contains("Desmond") && !early.Contains("108 minutes") && !early.Contains("Marvin Candle")
+		&& !early.Contains("Kelvin"),
 		"The start-of-S02E01 scene leaked information from inside the hatch.");
 	string recognized = knowledge.BuildContext("Desmond, Kelvin and the protocol", "s02e02");
 	Check(recognized.Contains("recognized the gunman as Desmond") && !recognized.Contains("108 minutes")
@@ -293,7 +374,8 @@ if (Environment.GetEnvironmentVariable("TEST_LOST_STORY_PACK") is string storyRo
 		(Question: "Co to za pikanie?", Expected: "four minutes"),
 		(Question: "Desmond mentioned Kelvin and his boat.", Expected: "three years"),
 		(Question: "Do you remember Sarah at the stadium?", Expected: "regained movement"),
-		(Question: "What happened to Boone?", Expected: "save Boone")
+		(Question: "What happened to Boone?", Expected: "save Boone"),
+		(Question: "What do you know about Vincent?", Expected: "yellow Labrador")
 	})
 	{
 		string retrieved = knowledge.BuildContext(example.Question, "s02e04");
