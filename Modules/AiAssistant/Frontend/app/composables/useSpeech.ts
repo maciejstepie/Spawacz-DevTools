@@ -1,3 +1,5 @@
+import { speechText } from '../utils/speechText.ts'
+
 export function useSpeech() {
   const apiBase = useRuntimeConfig().public.apiBase
   const language = ref<'pl' | 'en'>('pl')
@@ -8,6 +10,8 @@ export function useSpeech() {
   const generatedLanguage = ref<'pl' | 'en' | null>(null)
   let audio: HTMLAudioElement | null = null
   let audioUrl: string | null = null
+  let generatedText = ''
+  let request: AbortController | null = null
 
   function stopPlayback() {
     if (audio) {
@@ -18,11 +22,15 @@ export function useSpeech() {
   }
 
   function reset() {
+    request?.abort()
+    request = null
+    isPreparing.value = false
     stopPlayback()
     if (audioUrl) URL.revokeObjectURL(audioUrl)
     audio = null
     audioUrl = null
     generatedLanguage.value = null
+    generatedText = ''
     speechError.value = ''
   }
 
@@ -38,14 +46,26 @@ export function useSpeech() {
     }
   }
 
-  async function read(text: string) {
+  async function read(text: string, autoplay = true, signal?: AbortSignal): Promise<boolean> {
     reset()
+    const spoken = speechText(text)
+    if (!spoken || !/[\p{L}\p{N}]/u.test(spoken)) {
+      speechError.value = 'There is no spoken text after removing emoji and emoticons.'
+      return false
+    }
+    const controller = new AbortController()
+    request = controller
+    const cancel = () => controller.abort()
+    signal?.addEventListener('abort', cancel, { once: true })
+    if (signal?.aborted) controller.abort()
+    const requestedLanguage = language.value
     isPreparing.value = true
     try {
       const response = await fetch(`${apiBase}/api/speech`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, language: language.value })
+        body: JSON.stringify({ text: spoken, language: requestedLanguage }),
+        signal: controller.signal
       })
       if (!response.ok) {
         const data: unknown = await response.json()
@@ -54,24 +74,48 @@ export function useSpeech() {
           : null
         throw new Error(typeof detail === 'string' ? detail : 'Could not generate speech.')
       }
-      audioUrl = URL.createObjectURL(await response.blob())
+      const blob = await response.blob()
+      if (request !== controller || controller.signal.aborted) return false
+      audioUrl = URL.createObjectURL(blob)
       audio = new Audio(audioUrl)
-      generatedLanguage.value = language.value
+      generatedLanguage.value = requestedLanguage
+      generatedText = spoken
       audio.onplay = () => { isPlaying.value = true }
       audio.onpause = () => { isPlaying.value = false }
       audio.onended = () => { isPlaying.value = false }
-      await play()
+      if (autoplay) await play()
+      return true
     } catch (cause: unknown) {
+      if (request !== controller || controller.signal.aborted) return false
       speechError.value = cause instanceof TypeError
         ? 'Could not reach the local speech backend.'
         : cause instanceof Error ? cause.message : 'Could not generate speech.'
+      return false
     } finally {
-      isPreparing.value = false
+      signal?.removeEventListener('abort', cancel)
+      if (request === controller) {
+        request = null
+        isPreparing.value = false
+      }
     }
+  }
+
+  async function download(text: string, filename = 'assistant-answer.wav') {
+    if (isPreparing.value) return
+    if (generatedLanguage.value !== language.value || generatedText !== speechText(text)) {
+      if (!await read(text, false)) return
+    }
+    if (!audioUrl) return
+    const link = document.createElement('a')
+    link.href = audioUrl
+    link.download = filename
+    document.body.append(link)
+    link.click()
+    link.remove()
   }
 
   watch(readAloud, enabled => { if (!enabled) stopPlayback() })
   onScopeDispose(reset)
 
-  return { language, readAloud, isPreparing, isPlaying, speechError, generatedLanguage, read, play, reset, stopPlayback }
+  return { language, readAloud, isPreparing, isPlaying, speechError, generatedLanguage, read, play, reset, stopPlayback, download }
 }

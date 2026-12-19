@@ -9,9 +9,11 @@ namespace Spawacz_DevTools
 	internal sealed class AssistantStatusMonitor : IDisposable
 	{
 		private readonly HttpClient _client;
+		private readonly string _frontendAddress;
 
-		public AssistantStatusMonitor(HttpMessageHandler handler = null)
+		public AssistantStatusMonitor(HttpMessageHandler handler = null, int frontendPort = 21377)
 		{
+			_frontendAddress = $"http://127.0.0.1:{frontendPort}/";
 			_client = new HttpClient(handler ?? new HttpClientHandler { UseProxy = false })
 			{
 				Timeout = TimeSpan.FromSeconds(2)
@@ -19,7 +21,7 @@ namespace Spawacz_DevTools
 		}
 
 		public Task<bool> FrontendAsync(CancellationToken cancellationToken)
-			=> CheckAsync(AssistantServer.Address, null, null, cancellationToken);
+			=> CheckAsync(_frontendAddress, null, null, cancellationToken);
 
 		public Task<bool> BackendAsync(CancellationToken cancellationToken)
 			=> CheckAsync("http://127.0.0.1:21378/api/health", "service", "spawacz-assistant", cancellationToken);

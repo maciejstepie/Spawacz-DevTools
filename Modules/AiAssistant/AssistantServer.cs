@@ -10,13 +10,17 @@ namespace Spawacz_DevTools
 {
 	internal sealed class AssistantServer : IDisposable
 	{
-		public const string Address = "http://127.0.0.1:21377/";
+		public string Address { get; }
+		private readonly int _frontendPort;
 		private readonly string _baseDirectory;
 		private readonly AssistantApi _api;
+		private readonly AssistantHotkeySignal _hotkeys = new AssistantHotkeySignal();
 		private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
 		private readonly StringBuilder _output = new StringBuilder();
 		private readonly object _processLock = new object();
 		private Process _process;
+		private AssistantProcessJob _processJob;
+		private bool _processInJob;
 		private volatile bool _ready;
 		private volatile bool _stopping;
 
@@ -24,23 +28,38 @@ namespace Spawacz_DevTools
 		public bool IsFrontendReady => _ready;
 		public bool IsBackendRunning => _api.IsRunning;
 
-		public AssistantServer(string baseDirectory = null)
+		public AssistantServer(string baseDirectory = null, int frontendPort = 21377, AssistantVoiceOptions voiceOptions = null,
+			AssistantChatOptions chatOptions = null)
 		{
+			if (frontendPort < 1 || frontendPort > 65535 || frontendPort == 21378)
+				throw new ArgumentOutOfRangeException(nameof(frontendPort));
+			_frontendPort = frontendPort;
+			Address = $"http://127.0.0.1:{frontendPort}/";
 			_baseDirectory = baseDirectory ?? AppContext.BaseDirectory;
-			_api = new AssistantApi(_baseDirectory);
+			_api = new AssistantApi(_baseDirectory, frontendPort: frontendPort, voiceOptions: voiceOptions, hotkeys: _hotkeys, chatOptions: chatOptions);
 		}
+
+		public void SetHotkeyAvailable(bool available) => _hotkeys.SetAvailable(available);
+		public void PublishHotkey(bool pressed) => _hotkeys.Publish(pressed);
 
 		public async Task StartAsync()
 		{
+			bool frontendReady;
 			lock (_processLock)
 			{
-				if (_process != null && !_process.HasExited && _ready) return;
+				frontendReady = _process != null && !_process.HasExited && _ready;
+			}
+			if (frontendReady)
+			{
+				await _api.StartAsync(_shutdown.Token);
+				return;
 			}
 			StopProcess();
 			_shutdown.Token.ThrowIfCancellationRequested();
 
 			string frontend = FindFrontend();
-			if (!File.Exists(Path.Combine(frontend, "node_modules", ".bin", "nuxt.cmd")))
+			string cli = Path.Combine(frontend, "node_modules", "nuxt", "bin", "nuxt.mjs");
+			if (!File.Exists(cli))
 				throw new InvalidOperationException("Frontend dependencies are missing. Run pnpm install in " + frontend);
 
 			lock (_output) _output.Clear();
@@ -49,17 +68,22 @@ namespace Spawacz_DevTools
 			var readySignal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 			var start = new ProcessStartInfo
 			{
-				FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
+				FileName = "node",
 				WorkingDirectory = frontend,
 				UseShellExecute = false,
 				CreateNoWindow = true,
 				RedirectStandardOutput = true,
 				RedirectStandardError = true,
 			};
-			start.ArgumentList.Add("/d");
-			start.ArgumentList.Add("/s");
-			start.ArgumentList.Add("/c");
-			start.ArgumentList.Add("pnpm run dev --no-tui --strictPort --no-takeover --host 127.0.0.1 --port 21377");
+			start.ArgumentList.Add(cli);
+			start.ArgumentList.Add("dev");
+			start.ArgumentList.Add("--no-tui");
+			start.ArgumentList.Add("--strictPort");
+			start.ArgumentList.Add("--no-takeover");
+			start.ArgumentList.Add("--host");
+			start.ArgumentList.Add("127.0.0.1");
+			start.ArgumentList.Add("--port");
+			start.ArgumentList.Add(_frontendPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
 			start.Environment["NUXT_PUBLIC_API_BASE"] = "http://127.0.0.1:21378";
 			var process = new Process { StartInfo = start, EnableRaisingEvents = true };
 			DataReceivedEventHandler onOutput = (sender, e) =>
@@ -86,9 +110,12 @@ namespace Spawacz_DevTools
 				lock (_processLock)
 				{
 					_shutdown.Token.ThrowIfCancellationRequested();
+					_processJob = new AssistantProcessJob();
 					if (!process.Start())
 						throw new InvalidOperationException("Could not start the assistant server.");
 					_process = process;
+					_processJob.Add(process);
+					_processInJob = true;
 					process.BeginOutputReadLine();
 					process.BeginErrorReadLine();
 				}
@@ -132,6 +159,13 @@ namespace Spawacz_DevTools
 			throw new DirectoryNotFoundException("The AI assistant frontend module was not found.");
 		}
 
+		public async Task StopAsync()
+		{
+			_hotkeys.SetAvailable(false);
+			await Task.Run(StopProcess);
+			await _api.StopAsync();
+		}
+
 		private void RecordOutput(string line)
 		{
 			if (line == null) return;
@@ -153,25 +187,27 @@ namespace Spawacz_DevTools
 			{
 				_stopping = true;
 				_ready = false;
+				_processJob?.Dispose();
+				_processJob = null;
 				if (_process == null) return;
 				try
 				{
-					if (!_process.HasExited)
-					{
+					if (!_processInJob && !_process.HasExited)
 						_process.Kill(entireProcessTree: true);
-						_process.WaitForExit();
-					}
+					_process.WaitForExit();
 				}
 				finally
 				{
 					_process.Dispose();
 					_process = null;
+					_processInJob = false;
 				}
 			}
 		}
 
 		public void Dispose()
 		{
+			_hotkeys.SetAvailable(false);
 			_shutdown.Cancel();
 			StopProcess();
 			_api.Dispose();

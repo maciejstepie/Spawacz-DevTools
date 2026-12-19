@@ -21,8 +21,13 @@ namespace Spawacz_DevTools
 		private bool _vpnBusy;
 		private bool _exiting;
 		private bool _firstShow = true;
-		private readonly AssistantServer _assistant = new AssistantServer();
+		private readonly AssistantVoiceOptions _voiceOptions = AppSettings.Current.VoiceOptions();
+		private readonly AssistantServer _assistant = new AssistantServer(frontendPort: AppSettings.Current.AssistantFrontendPort,
+			voiceOptions: AppSettings.Current.VoiceOptions(), chatOptions: AppSettings.Current.ChatOptions());
+		private GlobalPushToTalk _globalPushToTalk;
 		private Button _assistantButton;
+		private Button _assistantRestartButton;
+		private Button _assistantOpenButton;
 		private Label _assistantStatusLabel;
 		private Label _backendStatusLabel;
 		private Label _ollamaStatusLabel;
@@ -31,7 +36,7 @@ namespace Spawacz_DevTools
 		private bool? _frontendOnline;
 		private bool? _backendOnline = false;
 		private bool? _ollamaOnline;
-		private readonly AssistantStatusMonitor _statusMonitor = new AssistantStatusMonitor();
+		private readonly AssistantStatusMonitor _statusMonitor = new AssistantStatusMonitor(frontendPort: AppSettings.Current.AssistantFrontendPort);
 		private readonly CancellationTokenSource _statusCancellation = new CancellationTokenSource();
 		private readonly System.Windows.Forms.Timer _statusTimer = new System.Windows.Forms.Timer { Interval = 5000 };
 		private bool _checkingStatus;
@@ -60,82 +65,107 @@ namespace Spawacz_DevTools
 
 		#region UI
 
+		private static Color DashboardBack => Theme.Dark ? Color.FromArgb(25, 34, 31) : Color.FromArgb(243, 245, 240);
+		private static Color DashboardSurface => Theme.Dark ? Color.FromArgb(36, 48, 43) : Color.White;
+		private static Color DashboardText => Theme.Dark ? Color.FromArgb(231, 238, 233) : Color.FromArgb(36, 45, 42);
+		private static Color DashboardMuted => Theme.Dark ? Color.FromArgb(169, 187, 176) : Color.FromArgb(100, 116, 106);
+		private static Color DashboardBorder => Theme.Dark ? Color.FromArgb(62, 79, 70) : Color.FromArgb(219, 228, 221);
+		private static Color DashboardAccent => Color.FromArgb(4, 120, 87);
+		private static Color DashboardHover => Theme.Dark ? Color.FromArgb(54, 74, 63) : Color.FromArgb(235, 244, 237);
+
+		private sealed class DashboardButton : Button
+		{
+			protected override void OnPaint(PaintEventArgs e)
+			{
+				base.OnPaint(e);
+				if (Enabled) return;
+
+				using var background = new SolidBrush(BackColor);
+				e.Graphics.FillRectangle(background, ClientRectangle);
+				if (FlatAppearance.BorderSize > 0 && Width > 1 && Height > 1)
+				{
+					using var border = new Pen(FlatAppearance.BorderColor);
+					e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+				}
+				var bounds = Rectangle.Inflate(ClientRectangle, -4, -2);
+				TextRenderer.DrawText(e.Graphics, Text, Font, bounds, DashboardMuted,
+					TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+			}
+		}
+
 		private void BuildUi()
 		{
 			SuspendLayout();
-			foreach (Control c in Controls) c.Dispose();
-			Controls.Clear();
+			while (Controls.Count > 0) Controls[0].Dispose();
 
-			var s = AppSettings.Current;
-
-			var header = new Panel { Dock = DockStyle.Top, Height = 84, BackColor = Theme.Accent };
-			header.Controls.Add(new PictureBox
+			var header = new Panel { Dock = DockStyle.Top, Height = 84 };
+			var logo = new PictureBox
 			{
-				Image = AppIcon.Draw(48), SizeMode = PictureBoxSizeMode.AutoSize,
-				Location = new Point(24, 18), BackColor = Color.Transparent
+				Image = AppIcon.Draw(40), SizeMode = PictureBoxSizeMode.AutoSize,
+				Location = new Point(26, 22)
+			};
+			header.Controls.Add(logo);
+			header.Controls.Add(new Label
+			{
+				Text = "Spawacz DevTools", AutoSize = true,
+				Font = new Font("Segoe UI Semibold", 16f), Location = new Point(80, 14), Tag = "keep",
+				ForeColor = DashboardText, BackColor = Color.Transparent
 			});
 			header.Controls.Add(new Label
 			{
-				Text = "Spawacz DevTools", ForeColor = Color.White, AutoSize = true,
-				Font = new Font("Segoe UI Semibold", 17f), Location = new Point(84, 10), BackColor = Color.Transparent, Tag = "keep"
-			});
-			header.Controls.Add(new Label
-			{
-				Text = Localizer.T("Everyday developer toolbox"), ForeColor = Color.FromArgb(220, 235, 250), AutoSize = true,
-				Location = new Point(86, 48), BackColor = Color.Transparent, Tag = "keep"
+				Text = Localizer.T("Everyday developer toolbox"), ForeColor = DashboardMuted, AutoSize = true,
+				Location = new Point(82, 48), BackColor = Color.Transparent, Tag = "keep"
 			});
 
-			Controls.Add(SectionLabel(Localizer.T("Tools"), 24, 104));
-			AddCard("PowerShell history cleaner", 24, 132, 184, 84, () => OpenTool(new PowerShellCleanerForm()));
-			AddCard("Downloader", 228, 132, 184, 84, () => OpenTool(new DownloaderForm()));
-			AddCard("Base64 converter", 432, 132, 184, 84, () => OpenTool(new Base64Form()));
-			Controls.Add(SectionLabel(Localizer.T("AI assistant"), 24, 236));
-			var assistantPanel = new Panel { Location = new Point(24, 264), Size = new Size(592, 118), BackColor = Theme.Surface };
+			Controls.Add(SectionLabel(Localizer.T("Tools"), 24, 106));
+			var cleaner = AddCard(Controls, "PowerShell history cleaner", 24, 138, 188, 96, () => OpenTool(new PowerShellCleanerForm()));
+			var downloader = AddCard(Controls, "Downloader", 224, 138, 188, 96, () => OpenTool(new DownloaderForm()));
+			var base64 = AddCard(Controls, "Base64 converter", 424, 138, 188, 96, () => OpenTool(new Base64Form()));
+
+			var assistantPanel = new Panel { Location = new Point(632, 106), Size = new Size(304, 354), BorderStyle = BorderStyle.FixedSingle };
 			Controls.Add(assistantPanel);
-			_assistantButton = AddCard("AI assistant", 16, 16, 184, 84, OpenAssistant);
-			assistantPanel.Controls.Add(_assistantButton);
-			_assistantButton.Enabled = !_assistantBusy;
+			assistantPanel.Controls.Add(SectionLabel(Localizer.T("AI assistant"), 20, 18));
+			assistantPanel.Controls.Add(new Label
+			{
+				Text = Localizer.T("Manage your local assistant"), Location = new Point(22, 48),
+				AutoSize = true, ForeColor = DashboardMuted, BackColor = Color.Transparent, Tag = "keep"
+			});
+			assistantPanel.Controls.Add(new Label
+			{
+				Text = Localizer.T("Service status"), Location = new Point(22, 91),
+				AutoSize = true, Font = new Font("Segoe UI Semibold", 9f),
+				ForeColor = DashboardMuted, BackColor = Color.Transparent, Tag = "keep"
+			});
 			_assistantStatusLabel = new Label
 			{
-				AutoSize = true, Location = new Point(220, 16),
-				Font = new Font("Segoe UI Semibold", 10f)
+				Location = new Point(22, 120), Size = new Size(258, 35),
+				Font = new Font("Segoe UI", 9.5f), ForeColor = DashboardText, Tag = "keep"
 			};
-			_backendStatusLabel = new Label { AutoSize = true, Location = new Point(220, 46), Font = _assistantStatusLabel.Font };
-			_ollamaStatusLabel = new Label { AutoSize = true, Location = new Point(220, 76), Font = _assistantStatusLabel.Font };
+			_backendStatusLabel = new Label { Location = new Point(22, 158), Size = new Size(258, 24), Font = _assistantStatusLabel.Font, ForeColor = DashboardText, Tag = "keep" };
+			_ollamaStatusLabel = new Label { Location = new Point(22, 188), Size = new Size(258, 24), Font = _assistantStatusLabel.Font, ForeColor = DashboardText, Tag = "keep" };
 			assistantPanel.Controls.AddRange(new Control[] { _assistantStatusLabel, _backendStatusLabel, _ollamaStatusLabel });
+			_assistantButton = AddCard(assistantPanel.Controls, "Start", 20, 231, 126, 43, ToggleAssistant);
+			_assistantRestartButton = AddCard(assistantPanel.Controls, "Restart", 156, 231, 126, 43, RestartAssistant);
+			_assistantOpenButton = AddCard(assistantPanel.Controls, "Open in browser", 20, 285, 262, 43, OpenAssistant);
 			UpdateAssistantLabels();
 
-			Controls.Add(SectionLabel(Localizer.T("Quick actions"), 24, 402));
-			_syncButton = AddCard("Sync time", 24, 430, 188, 64, SyncTime);
-			_proxyButton = AddCard("Proxy script", 226, 430, 188, 64, ToggleProxy);
-			_vpnButton = AddCard("VPN", 428, 430, 188, 64, ToggleVpn);
+			Controls.Add(SectionLabel(Localizer.T("Quick actions"), 24, 255));
+			_syncButton = AddCard(Controls, "Sync time", 24, 287, 188, 58, SyncTime);
+			_proxyButton = AddCard(Controls, "Proxy script", 224, 287, 188, 58, ToggleProxy);
+			_vpnButton = AddCard(Controls, "VPN", 424, 287, 188, 58, ToggleVpn);
 
-			Controls.Add(SectionLabel(Localizer.T("Settings"), 24, 514));
-			var panel = new Panel { Location = new Point(24, 542), Size = new Size(592, 150), BackColor = Theme.Surface };
-			Controls.Add(panel);
-
-			panel.Controls.Add(new Label { Text = Localizer.T("Language"), AutoSize = true, Location = new Point(16, 20), ForeColor = Theme.Text });
-			var lang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(140, 16), Width = 160 };
-			lang.Items.AddRange(new object[] { "Polski", "English" });
-			lang.SelectedIndex = s.Language == "pl" ? 0 : 1;
-			lang.SelectedIndexChanged += (a, b) =>
-			{
-				s.Language = lang.SelectedIndex == 0 ? "pl" : "en";
-				s.Save();
-				RefreshEverything();
-			};
-			panel.Controls.Add(lang);
-
-			AddCheck(panel, "Dark mode", 16, 56, s.DarkMode, v => { s.DarkMode = v; s.Save(); RefreshEverything(); });
-			AddCheck(panel, "Close to tray", 16, 84, s.CloseToTray, v => { s.CloseToTray = v; s.Save(); });
-			AddCheck(panel, "Start minimized to tray", 16, 112, s.StartMinimized, v => { s.StartMinimized = v; s.Save(); });
+			Controls.Add(SectionLabel(Localizer.T("Settings"), 24, 368));
+			var settings = AddCard(Controls, "Settings", 24, 400, 188, 60, OpenSettings);
 
 			Controls.Add(header);
 			Theme.Apply(this);
-			header.BackColor = Theme.Accent;
-			panel.BackColor = Theme.Surface;
-			assistantPanel.BackColor = Theme.Surface;
-			foreach (Control c in panel.Controls) if (c is CheckBox) c.BackColor = Theme.Surface;
+			BackColor = DashboardBack;
+			header.BackColor = DashboardSurface;
+			logo.BackColor = DashboardSurface;
+			assistantPanel.BackColor = DashboardSurface;
+			foreach (Button button in new[] { cleaner, downloader, base64, _syncButton, _proxyButton, _vpnButton, settings, _assistantRestartButton, _assistantOpenButton })
+				StyleDashboardButton(button);
+			StyleDashboardButton(_assistantButton, primary: true);
 			UpdateProxyUi();
 			UpdateVpnUi();
 			ResumeLayout(true);
@@ -144,26 +174,40 @@ namespace Spawacz_DevTools
 		private Label SectionLabel(string text, int x, int y) => new Label
 		{
 			Text = text, AutoSize = true, Location = new Point(x, y),
-			Font = new Font("Segoe UI Semibold", 11f), ForeColor = Theme.Text
+			Font = new Font("Segoe UI Semibold", 11f), ForeColor = DashboardText,
+			BackColor = Color.Transparent, Tag = "keep"
 		};
 
-		private Button AddCard(string englishText, int x, int y, int w, int h, Action onClick)
+		private Button AddCard(Control.ControlCollection parent, string englishText, int x, int y, int w, int h, Action onClick)
 		{
-			var b = new Button
+			var b = new DashboardButton
 			{
 				Text = Localizer.T(englishText), Location = new Point(x, y), Size = new Size(w, h),
-				Font = new Font("Segoe UI Semibold", 10.5f), Tag = englishText
+				Font = new Font("Segoe UI Semibold", 10f), Tag = englishText
 			};
 			b.Click += (s, e) => onClick();
-			Controls.Add(b);
+			parent.Add(b);
 			return b;
 		}
 
-		private static void AddCheck(Panel parent, string english, int x, int y, bool value, Action<bool> changed)
+		private static void StyleDashboardButton(Button button, bool primary = false, bool active = false)
 		{
-			var cb = new CheckBox { Text = Localizer.T(english), AutoSize = true, Location = new Point(x, y), Checked = value };
-			cb.CheckedChanged += (s, e) => changed(cb.Checked);
-			parent.Controls.Add(cb);
+			button.FlatStyle = FlatStyle.Flat;
+			button.FlatAppearance.BorderSize = primary ? 0 : 1;
+			button.FlatAppearance.BorderColor = active ? DashboardAccent : DashboardBorder;
+			button.BackColor = primary ? DashboardAccent : active ? DashboardHover : DashboardSurface;
+			button.ForeColor = primary ? Color.White : active ? (Theme.Dark ? Color.FromArgb(134, 239, 172) : DashboardAccent) : DashboardText;
+			button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(5, 150, 105) : DashboardHover;
+			button.FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(6, 95, 70) : DashboardBorder;
+			button.UseVisualStyleBackColor = false;
+			button.Cursor = Cursors.Hand;
+		}
+
+		private void OpenSettings()
+		{
+			using var settings = new SettingsForm();
+			Theme.Apply(settings);
+			if (settings.ShowDialog(this) == DialogResult.OK) RefreshEverything();
 		}
 
 		private void RefreshEverything()
@@ -205,6 +249,7 @@ namespace Spawacz_DevTools
 			menu.Items.Add(Localizer.T("Downloader"), null, (s, e) => OpenTool(new DownloaderForm()));
 			menu.Items.Add(Localizer.T("Base64 converter"), null, (s, e) => OpenTool(new Base64Form()));
 			menu.Items.Add(Localizer.T("AI assistant"), null, (s, e) => OpenAssistant());
+			menu.Items.Add(Localizer.T("Settings"), null, (s, e) => OpenSettings());
 			menu.Items.Add(new ToolStripSeparator());
 			menu.Items.Add(Localizer.T("Sync time"), null, (s, e) => SyncTime());
 			_proxyItem = new ToolStripMenuItem(Localizer.T("Proxy script"), null, (s, e) => ToggleProxy());
@@ -234,20 +279,51 @@ namespace Spawacz_DevTools
 
 		#region Actions
 
-		private async void OpenAssistant()
+		private async void OpenAssistant() => await RunAssistantActionAsync(openBrowser: true);
+
+		private async void ToggleAssistant() => await RunAssistantActionAsync(stop: _assistantStatus == AssistantStatus.Ready);
+
+		private async void RestartAssistant() => await RunAssistantActionAsync(restart: true);
+
+		private async Task RunAssistantActionAsync(bool stop = false, bool restart = false, bool openBrowser = false)
 		{
 			if (_assistantBusy) return;
 			_assistantBusy = true;
-			if (_assistantButton != null) _assistantButton.Enabled = false;
-			SetAssistantStatus(AssistantStatus.Starting);
+			UpdateAssistantLabels();
 			try
 			{
+				if (stop || restart)
+				{
+					SetAssistantStatus(AssistantStatus.Stopping);
+					_globalPushToTalk?.Dispose();
+					_globalPushToTalk = null;
+					await _assistant.StopAsync();
+					if (IsDisposed || _exiting) return;
+					_frontendOnline = false;
+					_backendOnline = false;
+					SetAssistantStatus(AssistantStatus.Stopped);
+					if (stop) return;
+				}
+				SetAssistantStatus(AssistantStatus.Starting);
 				await _assistant.StartAsync();
 				if (IsDisposed || _exiting) return;
+				if (_voiceOptions.GlobalHotkeyEnabled && _globalPushToTalk == null)
+				{
+					try
+					{
+						_globalPushToTalk = new GlobalPushToTalk(_voiceOptions.GlobalHotkey, _assistant.PublishHotkey);
+						_assistant.SetHotkeyAvailable(true);
+					}
+					catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is ArgumentException)
+					{
+						_tray.ShowBalloonTip(5000, Localizer.T("AI assistant"), ex.Message, ToolTipIcon.Error);
+					}
+				}
 				_frontendOnline = true;
 				SetAssistantStatus(AssistantStatus.Ready);
 				_ = RefreshAssistantStatusAsync();
-				Process.Start(new ProcessStartInfo { FileName = AssistantServer.Address, UseShellExecute = true });
+				if (openBrowser)
+					Process.Start(new ProcessStartInfo { FileName = _assistant.Address, UseShellExecute = true });
 			}
 			catch (OperationCanceledException) when (_exiting) { }
 			catch (Exception ex)
@@ -257,14 +333,15 @@ namespace Spawacz_DevTools
 					bool startFailed = _assistantStatus != AssistantStatus.Ready;
 					if (startFailed) SetAssistantStatus(AssistantStatus.Failed);
 					_ = RefreshAssistantStatusAsync();
-					MessageBox.Show(this, ex.Message, Localizer.T(startFailed ? "Could not start AI assistant" : "Could not open AI assistant"),
+					MessageBox.Show(this, ex.Message, Localizer.T(stop || restart ? "Could not control AI assistant" :
+						startFailed ? "Could not start AI assistant" : "Could not open AI assistant"),
 						MessageBoxButtons.OK, MessageBoxIcon.Error);
 				}
 			}
 			finally
 			{
 				_assistantBusy = false;
-				if (!IsDisposed && _assistantButton != null) _assistantButton.Enabled = true;
+				if (!IsDisposed) UpdateAssistantLabels();
 			}
 		}
 
@@ -276,6 +353,13 @@ namespace Spawacz_DevTools
 
 		private void UpdateAssistantLabels()
 		{
+			if (_assistantButton != null && !_assistantButton.IsDisposed)
+			{
+				_assistantButton.Text = Localizer.T(_assistantStatus == AssistantStatus.Ready ? "Stop" : "Start");
+				_assistantButton.Enabled = !_assistantBusy;
+				_assistantRestartButton.Enabled = !_assistantBusy && (_assistant.IsFrontendReady || _assistant.IsBackendRunning);
+				_assistantOpenButton.Enabled = !_assistantBusy && _assistantStatus == AssistantStatus.Ready;
+			}
 			if (_assistantStatusLabel != null && !_assistantStatusLabel.IsDisposed)
 				_assistantStatusLabel.Text = Localizer.T(_assistantStatus switch
 				{
@@ -346,7 +430,7 @@ namespace Spawacz_DevTools
 			if (_proxyButton != null)
 			{
 				_proxyButton.Text = Localizer.T(state);
-				_proxyButton.BackColor = on == true ? Theme.Success : Theme.Accent;
+				StyleDashboardButton(_proxyButton, active: on == true);
 			}
 		}
 
@@ -361,7 +445,7 @@ namespace Spawacz_DevTools
 			if (_vpnButton != null)
 			{
 				_vpnButton.Text = Localizer.T(on ? "VPN: ON" : "VPN: OFF");
-				_vpnButton.BackColor = on ? Theme.Success : Theme.Accent;
+				StyleDashboardButton(_vpnButton, active: on);
 			}
 		}
 
@@ -434,6 +518,8 @@ namespace Spawacz_DevTools
 			_statusTimer.Dispose();
 			_statusCancellation.Cancel();
 			_statusMonitor.Dispose();
+			_globalPushToTalk?.Dispose();
+			_assistant.SetHotkeyAvailable(false);
 			if (_assistantStatus == AssistantStatus.Starting || _assistantStatus == AssistantStatus.Ready)
 			{
 				SetAssistantStatus(AssistantStatus.Stopping);
