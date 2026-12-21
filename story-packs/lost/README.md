@@ -4,19 +4,41 @@ Local Markdown knowledge for Lost role-play. These are original,
 partially verified summaries, not copied episode dialogue or a complete wiki.
 
 The current character-selectable mode uses `pack.json` and `perspectives/`.
-See [story pack instructions](../README.md) for the universal format. Eight
-characters and four season-two starting points are currently available; their
-individual notes are concise, not complete character knowledge. A custom
-situation is independent of the selected episode.
+See [story pack instructions](../README.md) for the universal format. Ten
+characters and selected episode starting points from seasons two through six
+are available. Coverage is incomplete: only Jack, Locke, Desmond and Juliet
+have initial later-season entries; other selectable perspectives currently
+contain little or no knowledge beyond the beginning of season two. Many
+characters and episodes are still missing. A custom situation is independent
+of the selected episode.
 
 ## Files
 - `02-characters/`: Jack-facing profiles and separate editorial character notes.
 - `03-locations/the-swan.md`: Jack's discoveries about the hatch.
+- `03-locations/`: additional episode-dated editorial location timelines.
+- `05-mysteries/`: editorial mystery timelines and legacy stage notes.
 - `scenarios/`: one starting situation per supported episode, with episode
   titles in the filenames, such as `S02E03 - Orientation.md`.
 - `11-sources/`: source links and verification limitations.
-- Other world, mystery, source and stage-policy files are legacy editorial
-  material. Stage-only notes are not used by the episode-based loader.
+- Other world, source and stage-policy files are editorial material.
+
+The new location and mystery timelines are **not loaded** by the
+character-selectable mode. Their `SxxEyy` headings date audience disclosure,
+not universal character knowledge. They describe only the main television
+timeline, not the season-six flash-sideways; they are partial source-based
+notes, not an exhaustive set of locations, mysteries or episodes. The legacy
+Jack-only mode still loads its existing Jack-specific Swan profile.
+Later batches add locations including the beach camp, Beechcraft, Arrow,
+statue, Kahana and Lamp Post, and cover the crash, healing, pregnancy and
+Desmond's time experiences. These are editorial as well, not runtime context.
+Further notes address Rousseau's camp, the sonar fence, Hydra Island,
+the Others, DHARMA, polar bears and apparitions. Where a scene is violent,
+notes retain relevant observed details without adding unsupported gore or
+giving characters information they did not witness.
+An inventory pass also adds the mass grave, decoy village, Pala Ferry,
+Hydra runway, cliffside cave, Rose and Bernard's cabin, tunnels and the Line,
+alongside notes on rules, Walt, lists and returning to the island. Many minor
+and off-island places and individual episode details remain unauthored.
 
 ## Character format
 
@@ -65,7 +87,7 @@ profiles are concise and are not complete biographies.
 
 ## Scenarios and retrieval
 
-Supported starting episodes: S02E01, S02E02, S02E03 and S02E04. Legacy scenario files
+Legacy starting episodes: S02E01, S02E02, S02E03 and S02E04. Legacy scenario files
 contain only the situation at the episode's beginning, not its future plot.
 The selected scenario cannot be changed after a successful chat turn.
 
@@ -80,7 +102,10 @@ New character-selectable chats use only the selected speaker's file in
 `perspectives/`. Its `## General info` is baseline knowledge before S02E01;
 `## After s02e01` becomes available at S02E02 and later. Other characters'
 private notes are not included. All eligible sections must fit the shared
-4,096-byte story reserve.
+4,096-byte story reserve. Later checkpoints are a partial selection rather
+than a complete episode list. Season-six notes cover the main timeline only;
+the flash-sideways is not included. Dead characters remain selectable for
+invented scenarios, but their notes do not imply they survived.
 
 At S02E01 Jack is above the opened shaft. At S02E02/S02E03 he recognizes
 Desmond but has not learned the protocol. At S02E04 he knows the film,

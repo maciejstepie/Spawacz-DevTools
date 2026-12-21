@@ -333,6 +333,17 @@ await ExpectStatus("/api/chat", new { prompt = "hello", model = "remote:cloud" }
 		File.Delete(Path.Combine(locations, "the-swan.md"));
 		using (HttpResponseMessage response = await storyClient.PostAsJsonAsync("/api/chat", new { prompt = "Hello", storyMode = "lost-hatch", storyEpisode = "s02e01" }))
 			Check(response.StatusCode == HttpStatusCode.ServiceUnavailable, "A missing story note was silently ignored.");
+		string largePack = Path.Combine(root, "story-packs", "large");
+		Directory.CreateDirectory(largePack);
+		File.WriteAllText(Path.Combine(largePack, "pack.json"), JsonSerializer.Serialize(new
+		{
+			id = "large", name = "Large cast",
+			checkpoints = new[] { new { id = "start", label = "Start" } },
+			characters = Enumerable.Range(1, 201).Select(index => new { id = "character" + index, name = "Character " + index }),
+			defaultSituation = "Talk."
+		}));
+		Check(new StoryKnowledge(root).GetPacks().Single(pack => pack.Id == "large").Characters.Count == 201,
+			"A story pack with more than 200 characters was rejected.");
 	}
 	finally { Directory.Delete(root, true); }
 }
@@ -344,11 +355,25 @@ if (Environment.GetEnvironmentVariable("TEST_LOST_STORY_PACK") is string storyRo
 	{
 		string speaker = character.Id;
 		string player = speaker == "jack" ? "locke" : "jack";
-		string context = knowledge.BuildCharacterContext("lost", "s02e03", player, speaker, "A discussion about turtles.");
-		Check(context.Contains("A discussion about turtles.") && context.Contains(character.Name)
-			&& Encoding.UTF8.GetByteCount(context) <= StoryKnowledge.ContextReserve,
-			"Character perspective could not be loaded: " + speaker);
+		foreach (var checkpoint in lost.Checkpoints)
+		{
+			string context = knowledge.BuildCharacterContext("lost", checkpoint.Id, player, speaker, new string('x', 1000));
+			Check(context.Contains(character.Name) && Encoding.UTF8.GetByteCount(context) <= StoryKnowledge.ContextReserve,
+				"Character perspective exceeded the story budget: " + speaker + " at " + checkpoint.Id);
+		}
 	}
+	string jackBefore = knowledge.BuildCharacterContext("lost", "s02e24", "locke", "jack", "Talk.");
+	string jackAfter = knowledge.BuildCharacterContext("lost", "s03e01", "locke", "jack", "Talk.");
+	Check(!jackBefore.Contains("Michael betrayed") && jackAfter.Contains("Michael betrayed")
+		&& !jackAfter.Contains("radio tower"), "Jack's season-two finale was not gated to its completion.");
+	string lockeBefore = knowledge.BuildCharacterContext("lost", "s05e07", "jack", "locke", "Talk.");
+	string lockeAfter = knowledge.BuildCharacterContext("lost", "s05e08", "jack", "locke", "Talk.");
+	Check(!lockeBefore.Contains("Ben visits him and kills him") && lockeAfter.Contains("Ben visits him and kills him")
+		&& !lockeAfter.Contains("Penny anchors him"), "Locke's death cutoff or perspective isolation failed.");
+	string desmondBefore = knowledge.BuildCharacterContext("lost", "s06e11", "jack", "desmond", "Talk.");
+	string desmondAfter = knowledge.BuildCharacterContext("lost", "s06e12", "jack", "desmond", "Talk.");
+	Check(!desmondBefore.Contains("powerful electromagnetic field") && desmondAfter.Contains("powerful")
+		&& !desmondAfter.Contains("pushes Desmond into a well"), "Desmond's season-six cutoff failed.");
 	string kateEarly = knowledge.BuildCharacterContext("lost", "s02e01", "jack", "kate", "A discussion about turtles.");
 	string kateLater = knowledge.BuildCharacterContext("lost", "s02e03", "jack", "kate", "A discussion about turtles.");
 	string kateAfter = knowledge.BuildCharacterContext("lost", "s02e04", "jack", "kate", "A discussion about turtles.");

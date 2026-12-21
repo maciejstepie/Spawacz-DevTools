@@ -115,8 +115,10 @@ Lost chats retain their original Jack-and-Locke scene; those without an episode
 remain readable but cannot submit new turns.
 
 Packs live under `story-packs` alongside the app or in an ancestor directory.
-The included Lost pack supports eight characters and four starting episodes
-(S02E01–S02E04), with incomplete knowledge notes. The example pack demonstrates
+The included Lost pack supports ten characters and selected starting episodes
+from seasons two through six. Later-season notes are incomplete, particularly
+for characters other than Jack, Locke, Desmond and Juliet; many named
+characters and episodes are not yet included. The example pack demonstrates
 an original world. See [story pack instructions](../story-packs/README.md) to
 create a world, add characters and checkpoints, and understand privacy limits.
 

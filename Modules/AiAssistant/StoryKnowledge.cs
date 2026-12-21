@@ -74,7 +74,7 @@ namespace Spawacz_DevTools
 			catch (JsonException ex) { throw new InvalidDataException("Invalid story pack manifest in " + directory, ex); }
 			if (pack == null || !ValidId(pack.Id) || pack.Id != Path.GetFileName(directory)
 				|| !ValidLabel(pack.Name) || pack.Checkpoints == null || pack.Checkpoints.Count < 1 || pack.Checkpoints.Count > 200
-				|| pack.Characters == null || pack.Characters.Count < 2 || pack.Characters.Count > 200
+				|| pack.Characters == null || pack.Characters.Count < 2 || pack.Characters.Count > 1000
 				|| string.IsNullOrWhiteSpace(pack.DefaultSituation) || Encoding.UTF8.GetByteCount(pack.DefaultSituation) > 1000
 				|| pack.Checkpoints.Any(item => item == null || !ValidId(item.Id) || !ValidLabel(item.Label))
 				|| pack.Characters.Any(item => item == null || !ValidId(item.Id) || !ValidLabel(item.Name))

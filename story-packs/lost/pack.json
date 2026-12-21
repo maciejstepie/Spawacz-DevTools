@@ -5,7 +5,30 @@
     { "id": "s02e01", "label": "Start of S02E01 - Man of Science, Man of Faith" },
     { "id": "s02e02", "label": "Start of S02E02 - Adrift" },
     { "id": "s02e03", "label": "Start of S02E03 - Orientation" },
-    { "id": "s02e04", "label": "Start of S02E04 - Everybody Hates Hugo" }
+    { "id": "s02e04", "label": "Start of S02E04 - Everybody Hates Hugo" },
+    { "id": "s02e24", "label": "Start of S02E24 - Live Together, Die Alone, Part 2" },
+    { "id": "s03e01", "label": "Start of S03E01 - A Tale of Two Cities" },
+    { "id": "s03e23", "label": "Start of S03E23 - Through the Looking Glass, Part 2" },
+    { "id": "s04e01", "label": "Start of S04E01 - The Beginning of the End" },
+    { "id": "s04e14", "label": "Start of S04E14 - There's No Place Like Home, Part 3" },
+    { "id": "s05e01", "label": "Start of S05E01 - Because You Left" },
+    { "id": "s05e05", "label": "Start of S05E05 - This Place Is Death" },
+    { "id": "s05e06", "label": "Start of S05E06 - 316" },
+    { "id": "s05e07", "label": "Start of S05E07 - The Life and Death of Jeremy Bentham" },
+    { "id": "s05e08", "label": "Start of S05E08 - LaFleur" },
+    { "id": "s05e17", "label": "Start of S05E17 - The Incident, Part 2" },
+    { "id": "s06e01", "label": "Start of S06E01 - LA X, Part 1" },
+    { "id": "s06e02", "label": "Start of S06E02 - LA X, Part 2" },
+    { "id": "s06e03", "label": "Start of S06E03 - What Kate Does" },
+    { "id": "s06e05", "label": "Start of S06E05 - Lighthouse" },
+    { "id": "s06e06", "label": "Start of S06E06 - Sundown" },
+    { "id": "s06e11", "label": "Start of S06E11 - Happily Ever After" },
+    { "id": "s06e12", "label": "Start of S06E12 - Everybody Loves Hugo" },
+    { "id": "s06e13", "label": "Start of S06E13 - The Last Recruit" },
+    { "id": "s06e14", "label": "Start of S06E14 - The Candidate" },
+    { "id": "s06e15", "label": "Start of S06E15 - Across the Sea" },
+    { "id": "s06e16", "label": "Start of S06E16 - What They Died For" },
+    { "id": "s06e17", "label": "Start of S06E17 - The End" }
   ],
   "characters": [
     { "id": "jack", "name": "Jack Shephard" },
@@ -15,7 +38,9 @@
     { "id": "hurley", "name": "Hugo \"Hurley\" Reyes" },
     { "id": "sawyer", "name": "James \"Sawyer\" Ford" },
     { "id": "charlie", "name": "Charlie Pace" },
-    { "id": "claire", "name": "Claire Littleton" }
+    { "id": "claire", "name": "Claire Littleton" },
+    { "id": "desmond", "name": "Desmond Hume" },
+    { "id": "juliet", "name": "Juliet Burke" }
   ],
   "defaultSituation": "The survivors meet to talk."
 }
