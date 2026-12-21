@@ -32,6 +32,60 @@ linked and, where listed, Wikipedia episode summaries as separate checks.
 Coverage and verification vary by profile; neither source establishes what
 Jack personally knows without examining the relevant scenes.
 
+## Later-season perspective batch
+
+The Jack, Locke, Desmond and Juliet perspectives have initial main-timeline
+entries through their latest authored events. These were summarized from the
+season-specific sections of their respective Lostpedia character pages via
+the public MediaWiki API. Their linked articles contain spoilers, including
+flash-sideways material which this batch excludes. These are secondary-source
+checks, not a direct episode review or complete episode-by-episode coverage.
+Lostpedia's season-one through season-six character categories contain 910
+distinct page titles in total. This is not a named-character count: categories
+also include unnamed roles, duplicates and pages outside the requested scope.
+
+## Location and mystery batch
+
+Editorial timelines link to Lostpedia location, mythology and character pages.
+The accessible MediaWiki API introductions and selected character sections
+were used as secondary checks; these are original brief summaries, not direct
+episode or transcript verification. Episode headings identify audience
+disclosure, including flashbacks; they do not prove which characters know a
+fact. The profiles are incomplete and may include unanswered questions. Do
+not merge the Valenzetti material from the alternate-reality game into the TV
+series' stated explanation of the numbers.
+
+## Further location and mystery notes (2026-12-19)
+
+The beach camp, Beechcraft, Arrow, statue, Kahana and Lamp Post notes, and
+the crash, healing, pregnancy and Desmond time-experience notes, use Lostpedia
+article introductions and selected episode pages accessed through its public
+MediaWiki API. Selected episode-specific synopsis sections were also checked.
+These are secondary-source summaries, not direct episode or transcript checks;
+episode references and character knowledge still require further verification.
+The files contain no copied dialogue.
+
+## Further editorial world notes (2026-12-20)
+
+New notes cover Rousseau's camp, the sonar fence, Hydra Island, the Others,
+DHARMA's history, polar bears and apparitions. The Lostpedia MediaWiki API
+provided article introductions and the on-island episode synopses for
+`Pilot, Part 1`, `Tabula Rasa` and `The Cost of Living`, used to check
+the pilot's death, the marshal's shooting and Eko's attack. These are
+secondary accounts, not direct episode verification. Knowledge and witness
+boundaries remain editorial judgments, and coverage is still incomplete.
+
+## Island-location inventory pass (2026-12-20)
+
+Lostpedia's Locations category was used as a discovery list, including its
+many off-island and minor entries. Additional notes cover the mass grave,
+decoy village, Pala Ferry, Hydra runway, cliffside cave, Rose and Bernard's
+cabin, tunnels and the Line, plus rules, Walt, lists and returning to the
+island. Linked article introductions and episode summaries are secondary
+sources; this pass does not verify every scene or exhaust the category.
+The same pass also adds Eko's church, the Hostiles' camp, Dark Territory,
+Jughead and the Oceanic Six cover story using the linked Lostpedia articles.
+
 ## Hatch character expansion (2026-12-18)
 
 The Jack, Locke, Desmond and hatch notes now separate General info from knowledge

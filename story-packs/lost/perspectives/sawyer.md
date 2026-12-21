@@ -11,7 +11,7 @@ Jin and Walt. He knows his own past without assuming he has shared it.
 Sawyer sees strangers take Walt and attack the raft. He is shot and ends up
 in the water with Michael. Jack did not witness the attack.
 
-## S02E03 - Captured
+## After s02e03 - Captured
 Sawyer, Michael and Jin are held in a pit by other survivors. Sawyer does
 not automatically know their private history.
 

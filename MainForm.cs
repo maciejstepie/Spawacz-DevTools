@@ -469,9 +469,9 @@ namespace Spawacz_DevTools
 			if (_vpnBusy) return;
 			_vpnBusy = true;
 			string tunnel = AppSettings.Current.VpnTunnel;
-			bool target = !SystemTools.IsVpnEnabled(tunnel);
 			try
 			{
+				bool target = !SystemTools.IsVpnEnabled(tunnel);
 				bool ok = await System.Threading.Tasks.Task.Run(() =>
 				{
 					if (!SystemTools.SetVpn(tunnel, target)) return false;
@@ -495,9 +495,8 @@ namespace Spawacz_DevTools
 		{
 			try
 			{
-				bool on = SystemTools.ToggleProxyScript();
+				SystemTools.ToggleProxyScript();
 				UpdateProxyUi();
-				Notify("Proxy script", on ? "Enabled" : "Disabled", ToolTipIcon.Info);
 			}
 			catch (Exception ex)
 			{
