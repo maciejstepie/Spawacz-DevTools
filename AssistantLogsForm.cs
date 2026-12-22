@@ -102,7 +102,7 @@ namespace Spawacz_DevTools
 		private static RichTextBox LogTextBox() => new RichTextBox
 		{
 			Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
-			ScrollBars = RichTextBoxScrollBars.Both, WordWrap = false,
+			ScrollBars = RichTextBoxScrollBars.None, WordWrap = true,
 			DetectUrls = false, Font = new Font("Consolas", 9.5f)
 		};
 

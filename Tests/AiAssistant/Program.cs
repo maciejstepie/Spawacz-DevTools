@@ -81,6 +81,11 @@ using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { 
 
 using (var configuredServer = new AssistantServer(frontendPort: 24001))
 	Check(configuredServer.Address == "http://127.0.0.1:24001/", "Configured frontend address was not applied.");
+{
+	string normalized = AssistantServer.NormalizeProcessOutput("\u001b[32m✔ Ready in 1.2s → http://127.0.0.1\u001b[0m");
+	Check(normalized == "✔ Ready in 1.2s → http://127.0.0.1",
+		"Frontend console output retained terminal escapes or corrupted Unicode symbols.");
+}
 if (OperatingSystem.IsWindows())
 {
 	using var job = new AssistantProcessJob();

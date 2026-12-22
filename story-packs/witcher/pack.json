@@ -1,0 +1,97 @@
+{
+  "id": "witcher",
+  "name": "The Witcher / Wiedźmin",
+  "checkpoints": [
+    {
+      "id": "before-last-wish",
+      "label": "Before the events of The Last Wish"
+    },
+    {
+      "id": "last-wish",
+      "label": "After the short stories in The Last Wish"
+    },
+    {
+      "id": "sword-of-destiny",
+      "label": "After Sword of Destiny"
+    },
+    {
+      "id": "blood-of-elves",
+      "label": "Start of Blood of Elves"
+    },
+    {
+      "id": "time-of-contempt",
+      "label": "Start of Time of Contempt"
+    },
+    {
+      "id": "baptism-of-fire",
+      "label": "Start of Baptism of Fire"
+    },
+    {
+      "id": "tower-of-swallow",
+      "label": "Start of The Tower of the Swallow"
+    },
+    {
+      "id": "lady-of-lake",
+      "label": "Start of The Lady of the Lake"
+    },
+    {
+      "id": "witcher-1",
+      "label": "After the book saga — The Witcher game"
+    },
+    {
+      "id": "witcher-2",
+      "label": "After The Witcher game — Assassins of Kings"
+    },
+    {
+      "id": "witcher-3",
+      "label": "After Assassins of Kings — Wild Hunt"
+    }
+  ],
+  "characters": [
+    {
+      "id": "geralt",
+      "name": "Geralt of Rivia"
+    },
+    {
+      "id": "yennefer",
+      "name": "Yennefer of Vengerberg"
+    },
+    {
+      "id": "cirilla",
+      "name": "Cirilla Fiona Elen Riannon"
+    },
+    {
+      "id": "dandelion",
+      "name": "Dandelion / Jaskier"
+    },
+    {
+      "id": "triss",
+      "name": "Triss Merigold"
+    },
+    {
+      "id": "vesemir",
+      "name": "Vesemir"
+    },
+    {
+      "id": "zoltan",
+      "name": "Zoltan Chivay"
+    },
+    {
+      "id": "regis",
+      "name": "Emiel Regis Rohellec Terzieff-Godefroy"
+    },
+    {
+      "id": "milva",
+      "name": "Milva"
+    },
+    {
+      "id": "cahir",
+      "name": "Cahir Mawr Dyffryn aep Ceallach"
+    },
+    {
+      "id": "witcher-generic",
+      "name": "Witcher (generic role)"
+    }
+  ],
+  "defaultSituation": "A quiet evening at an inn on the Continent. Travellers exchange rumours while keeping their own purposes guarded."
+}

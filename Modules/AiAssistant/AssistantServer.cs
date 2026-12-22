@@ -1,8 +1,9 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Net.Http;
+using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,6 +20,8 @@ namespace Spawacz_DevTools
 		private readonly StringBuilder _output = new StringBuilder();
 		private readonly AssistantLogBuffer _backendLogs = new AssistantLogBuffer();
 		private readonly object _processLock = new object();
+		private static readonly Regex TerminalEscapeSequence = new Regex(
+			@"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1B\\))", RegexOptions.Compiled);
 		private Process _process;
 		private AssistantProcessJob _processJob;
 		private bool _processInJob;
@@ -76,6 +79,8 @@ namespace Spawacz_DevTools
 				CreateNoWindow = true,
 				RedirectStandardOutput = true,
 				RedirectStandardError = true,
+				StandardOutputEncoding = new UTF8Encoding(false),
+				StandardErrorEncoding = new UTF8Encoding(false),
 			};
 			start.ArgumentList.Add(cli);
 			start.ArgumentList.Add("dev");
@@ -135,9 +140,6 @@ namespace Spawacz_DevTools
 				if (completed == timeout)
 					throw new TimeoutException("The assistant server did not start within 90 seconds.\n" + Output());
 
-				using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-				using HttpResponseMessage response = await client.GetAsync(Address, _shutdown.Token);
-				response.EnsureSuccessStatusCode();
 				_ready = true;
 				if (process.HasExited)
 					throw new InvalidOperationException("The assistant server stopped during startup.\n" + Output());
@@ -175,11 +177,19 @@ namespace Spawacz_DevTools
 		private void RecordOutput(string line)
 		{
 			if (line == null) return;
+			line = NormalizeProcessOutput(line);
+			if (line.Length == 0) return;
 			lock (_output)
 			{
 				_output.AppendLine(line);
 				if (_output.Length > 16000) _output.Remove(0, _output.Length - 16000);
 			}
+		}
+
+		internal static string NormalizeProcessOutput(string line)
+		{
+			string withoutTerminalEscapes = TerminalEscapeSequence.Replace(line, string.Empty);
+			return string.Concat(withoutTerminalEscapes.Where(character => !char.IsControl(character) || character == '\t'));
 		}
 
 		private string Output()
